@@ -3119,8 +3119,8 @@ B AS (
     SELECT
         id,
         row_number() OVER (PARTITION BY id) AS r
-FROM
-    A
+    FROM
+        A
 ),
 C AS (
     SELECT
@@ -4317,7 +4317,8 @@ WITH rcte AS (
     SELECT
         sum(id) AS totalid
     FROM
-        parent)
+        parent
+)
 UPDATE
     parent
 SET
@@ -4352,7 +4353,8 @@ WITH rcte AS (
     SELECT
         max(id) AS maxid
     FROM
-        parent)
+        parent
+)
 DELETE FROM parent USING rcte
 WHERE id = maxid;
 

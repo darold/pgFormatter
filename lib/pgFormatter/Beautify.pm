@@ -1991,6 +1991,7 @@ sub beautify {
 	$self->{'stmt_number'}                 = 1;
 	$self->{'_is_subquery'}                = 0;
 	$self->{'_subquery_stack'}             = [];
+	$self->{'_cte_subquery_base'}          = 0;
 	$self->{'_paren_depth'}                = 0;
 	delete $self->{'_subq_fix'};
 	$self->{'_mysql_delimiter'}            = '';
@@ -2458,6 +2459,10 @@ sub beautify {
 					#$self->{'content'} .= $self->_indent if ( $self->{'_new_line'} );
 				}
 				$self->_add_token($token);
+
+				# The clauses of the CTE body end with it: an ORDER BY at
+				# the end of a CTE must not apply to the next one.
+				$self->{'_is_in_order_by'} = 0;
 				if ( $self->{'_is_in_with'} ) {
 					if ( defined $self->_next_token
 						&& $self->_next_token eq ',' )
@@ -2483,11 +2488,13 @@ sub beautify {
 						# INSERT/UPDATE/DELETE/MERGE keyword right after the
 						# closing parenthesis. Emit a newline so the
 						# statement starts on its own line instead of being
-						# glued to the CTE closing parenthesis.
+						# glued to the CTE closing parenthesis. The same for
+						# the main query, a SELECT DISTINCT is not put on a
+						# new line by the SELECT keyword.
 						$self->_new_line( $token, $last )
 						  if ( defined $self->_next_token
 							and $self->_next_token =~
-							/^(INSERT|UPDATE|DELETE|MERGE)$/i );
+							/^(SELECT|INSERT|UPDATE|DELETE|MERGE)$/i );
 					}
 				}
 				$last = $self->_set_last( $token, $last );
@@ -3349,6 +3356,15 @@ sub beautify {
 				and uc( $self->_next_token ) eq 'SELECT' )
 			{
 				$self->{'_is_in_cast'} = 0;
+
+				# The body of a CTE: the counter _is_subquery is not
+				# decremented at the end of a CTE, remember its value
+				# before this body so that the subqueries of each CTE
+				# are counted the same way as the ones of the first CTE.
+				$self->{'_cte_subquery_base'} = $self->{'_is_subquery'}
+				  if (  $self->{'_is_in_with'}
+					and defined $last
+					and $last =~ /^(?:AS|MATERIALIZED)$/i );
 				$self->{'_is_subquery'}++;
 				$self->_subquery_open();
 			}
@@ -3364,6 +3380,7 @@ sub beautify {
 				and $self->_next_token =~ /^(INSERT|UPDATE|DELETE|MERGE)$/i )
 			{
 				$self->{'_is_in_cast'} = 0;
+				$self->{'_cte_subquery_base'} = $self->{'_is_subquery'};
 				$self->{'_is_subquery'}++;
 			}
 			if (    defined $self->_next_token
@@ -3592,8 +3609,9 @@ sub beautify {
 					and !$self->{'_is_in_policy'}
 				)
 				or (    $self->{'_is_in_with'}
+					and $self->{'_subquery_closing'}
 					and $self->{'_is_subquery'}
-					and $self->{'_is_subquery'} % 2 == 0 )
+					and ( $self->{'_is_subquery'} - $self->{'_cte_subquery_base'} ) % 2 == 0 )
 			  )
 			{
 				$self->_back( $token, $last )
@@ -3612,6 +3630,7 @@ sub beautify {
 			$self->{'_is_subquery'}--
 			  if (
 					$self->{'_is_subquery'}
+				and $self->{'_subquery_closing'}
 				and defined $self->_next_token
 				and $#{ $self->{'_tokens'} } >= 1
 				and ( uc( $self->_next_token ) eq 'AS'
@@ -3860,6 +3879,7 @@ sub beautify {
 			$self->{'_not_a_type'}                 = 0;
 			$self->{'_is_subquery'}                = 0;
 			$self->{'_subquery_stack'}             = [];
+			$self->{'_cte_subquery_base'}          = 0;
 			$self->{'_paren_depth'}                = 0;
 			delete $self->{'_subq_fix'};
 			$self->{'_is_in_order_by'}             = 0;
@@ -6687,6 +6707,7 @@ sub _subquery_open {
 		level    => $state->{'level'},
 		in_where => $state->{'in_where'}
 	};
+
 	push( @{ $self->{'_subquery_stack'} }, $entry );
 
 	# The first line of a subquery in the arguments of a function is checked

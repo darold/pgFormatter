@@ -304,7 +304,8 @@ WITH uuidts AS (
             y,
             uuid_extract_timestamp (uuidv7 ((y || ' years')::interval)) AS ts
         FROM
-            generate_series(1970 - extract(year FROM now())::int, 10888 - extract(year FROM now())::int) y))
+            generate_series(1970 - extract(year FROM now())::int, 10888 - extract(year FROM now())::int) y)
+)
 SELECT
     y,
     ts,
