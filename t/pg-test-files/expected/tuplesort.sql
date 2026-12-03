@@ -534,28 +534,14 @@ SET LOCAL enable_material = OFF;
 -- set query into variable once, to avoid repetition of the fairly long query
 SELECT
     $$
-    SELECT
-        col12,
-        count(DISTINCT a.col1),
-        count(DISTINCT a.col2),
-        count(DISTINCT b.col1),
-        count(DISTINCT b.col2),
-        count(*)
-    FROM
-        test_mark_restore a
-        JOIN test_mark_restore b USING (col12)
-    GROUP BY
-        1
-    HAVING
-        count(*) > 1
-ORDER BY
-    2 DESC,
-    1 DESC,
-    3 DESC,
-    4 DESC,
-    5 DESC,
-    6 DESC
-LIMIT 10 $$ AS qry \gset
+    SELECT col12, count(distinct a.col1), count(distinct a.col2), count(distinct b.col1), count(distinct b.col2), count(*)
+    FROM test_mark_restore a
+        JOIN test_mark_restore b USING(col12)
+    GROUP BY 1
+    HAVING count(*) > 1
+    ORDER BY 2 DESC, 1 DESC, 3 DESC, 4 DESC, 5 DESC, 6 DESC
+    LIMIT 10
+$$ AS qry \gset
 -- test mark/restore with in-memory sorts
 EXPLAIN (
     COSTS OFF

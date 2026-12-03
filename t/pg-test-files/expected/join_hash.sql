@@ -131,10 +131,7 @@ SELECT
     final > original AS increased_batches
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM simple r
-            JOIN simple s USING (id);
+  select count(*) from simple r join simple s using (id);
 $$);
 ROLLBACK TO settings;
 
@@ -169,11 +166,7 @@ SELECT
     final > original AS increased_batches
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM simple r
-            JOIN simple s USING (id);
-
+  select count(*) from simple r join simple s using (id);
 $$);
 
 ROLLBACK TO settings;
@@ -209,11 +202,7 @@ SELECT
     final > original AS increased_batches
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM simple r
-            JOIN simple s USING (id);
-
+  select count(*) from simple r join simple s using (id);
 $$);
 
 ROLLBACK TO settings;
@@ -250,11 +239,7 @@ SELECT
     final > original AS increased_batches
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM simple r
-            JOIN simple s USING (id);
-
+  select count(*) from simple r join simple s using (id);
 $$);
 
 ROLLBACK TO settings;
@@ -290,11 +275,7 @@ SELECT
     final > original AS increased_batches
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM simple r
-            JOIN simple s USING (id);
-
+  select count(*) from simple r join simple s using (id);
 $$);
 
 ROLLBACK TO settings;
@@ -330,11 +311,7 @@ SELECT
     final > original AS increased_batches
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM simple r
-            JOIN simple s USING (id);
-
+  select count(*) from simple r join simple s using (id);
 $$);
 
 -- parallel full multi-batch hash join
@@ -379,11 +356,7 @@ SELECT
     final > original AS increased_batches
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM simple r
-            JOIN bigger_than_it_looks s USING (id);
-
+  select count(*) FROM simple r JOIN bigger_than_it_looks s USING (id);
 $$);
 
 ROLLBACK TO settings;
@@ -419,11 +392,7 @@ SELECT
     final > original AS increased_batches
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM simple r
-            JOIN bigger_than_it_looks s USING (id);
-
+  select count(*) from simple r join bigger_than_it_looks s using (id);
 $$);
 
 ROLLBACK TO settings;
@@ -459,11 +428,7 @@ SELECT
     final > original AS increased_batches
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM simple r
-            JOIN bigger_than_it_looks s USING (id);
-
+  select count(*) from simple r join bigger_than_it_looks s using (id);
 $$);
 
 ROLLBACK TO settings;
@@ -501,11 +466,7 @@ SELECT
     *
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM simple r
-            JOIN extremely_skewed s USING (id);
-
+  select count(*) from simple r join extremely_skewed s using (id);
 $$);
 
 ROLLBACK TO settings;
@@ -540,11 +501,7 @@ SELECT
     *
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM simple r
-            JOIN extremely_skewed s USING (id);
-
+  select count(*) from simple r join extremely_skewed s using (id);
 $$);
 
 ROLLBACK TO settings;
@@ -579,11 +536,7 @@ SELECT
     *
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM simple r
-            JOIN extremely_skewed s USING (id);
-
+  select count(*) from simple r join extremely_skewed s using (id);
 $$);
 
 ROLLBACK TO settings;
@@ -604,11 +557,7 @@ SELECT
     *
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM simple r
-            JOIN simple s USING (id);
-
+  select count(*) from simple r join simple s using (id);
 $$);
 
 ROLLBACK TO settings;
@@ -688,16 +637,9 @@ SELECT
     final > 1 AS multibatch
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM join_foo
-        LEFT JOIN (
-            SELECT
-                b1.id, b1.t
-            FROM join_bar b1
-            JOIN join_bar b2 USING (id)) ss ON join_foo.id < ss.id + 1
-        AND join_foo.id > ss.id - 1;
-
+  select count(*) from join_foo
+    left join (select b1.id, b1.t from join_bar b1 join join_bar b2 using (id)) ss
+    on join_foo.id < ss.id + 1 and join_foo.id > ss.id - 1;
 $$);
 
 ROLLBACK TO settings;
@@ -758,16 +700,9 @@ SELECT
     final > 1 AS multibatch
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM join_foo
-        LEFT JOIN (
-            SELECT
-                b1.id, b1.t
-            FROM join_bar b1
-            JOIN join_bar b2 USING (id)) ss ON join_foo.id < ss.id + 1
-        AND join_foo.id > ss.id - 1;
-
+  select count(*) from join_foo
+    left join (select b1.id, b1.t from join_bar b1 join join_bar b2 using (id)) ss
+    on join_foo.id < ss.id + 1 and join_foo.id > ss.id - 1;
 $$);
 
 ROLLBACK TO settings;
@@ -828,16 +763,9 @@ SELECT
     final > 1 AS multibatch
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM join_foo
-        LEFT JOIN (
-            SELECT
-                b1.id, b1.t
-            FROM join_bar b1
-            JOIN join_bar b2 USING (id)) ss ON join_foo.id < ss.id + 1
-        AND join_foo.id > ss.id - 1;
-
+  select count(*) from join_foo
+    left join (select b1.id, b1.t from join_bar b1 join join_bar b2 using (id)) ss
+    on join_foo.id < ss.id + 1 and join_foo.id > ss.id - 1;
 $$);
 
 ROLLBACK TO settings;
@@ -898,16 +826,9 @@ SELECT
     final > 1 AS multibatch
 FROM
     hash_join_batches ($$
-        SELECT
-            count(*)
-            FROM join_foo
-        LEFT JOIN (
-            SELECT
-                b1.id, b1.t
-            FROM join_bar b1
-            JOIN join_bar b2 USING (id)) ss ON join_foo.id < ss.id + 1
-        AND join_foo.id > ss.id - 1;
-
+  select count(*) from join_foo
+    left join (select b1.id, b1.t from join_bar b1 join join_bar b2 using (id)) ss
+    on join_foo.id < ss.id + 1 and join_foo.id > ss.id - 1;
 $$);
 
 ROLLBACK TO settings;
@@ -1098,16 +1019,8 @@ SELECT
     final > 1 AS multibatch
 FROM
     hash_join_batches ($$
-        SELECT
-            length(max(s.t))
-            FROM wide
-        LEFT JOIN (
-            SELECT
-                id, coalesce(t, '') || '' AS t
-            FROM wide
-            WHERE
-                id < 3) s USING (id);
-
+  select length(max(s.t))
+  from wide left join (select id, coalesce(t, '') || '' as t from wide where id < 3) s using (id);
 $$);
 
 ROLLBACK TO settings;

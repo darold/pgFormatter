@@ -46,87 +46,38 @@ $$;
 -- Ensure the row estimate matches the actual rows
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series(TIMESTAMPTZ '2024-02-01', TIMESTAMPTZ '2024-03-01', INTERVAL '1 day') g (s);
-
-$$,
-TRUE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-02-01', TIMESTAMPTZ '2024-03-01', INTERVAL '1 day') g(s);$$, TRUE, TRUE, FALSE, TRUE);
 
 -- As above but with generate_series_timestamp
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series(TIMESTAMP '2024-02-01', TIMESTAMP '2024-03-01', INTERVAL '1 day') g (s);
-
-$$,
-TRUE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series(TIMESTAMP '2024-02-01', TIMESTAMP '2024-03-01', INTERVAL '1 day') g(s);$$, TRUE, TRUE, FALSE, TRUE);
 
 -- As above but with generate_series_timestamptz_at_zone()
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series(TIMESTAMPTZ '2024-02-01', TIMESTAMPTZ '2024-03-01', INTERVAL '1 day', 'UTC') g (s);
-
-$$,
-TRUE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-02-01', TIMESTAMPTZ '2024-03-01', INTERVAL '1 day', 'UTC') g(s);$$, TRUE, TRUE, FALSE, TRUE);
 
 -- Ensure the estimated and actual row counts match when the range isn't
 -- evenly divisible by the step
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series(TIMESTAMPTZ '2024-02-01', TIMESTAMPTZ '2024-03-01', INTERVAL '7 day') g (s);
-
-$$,
-TRUE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-02-01', TIMESTAMPTZ '2024-03-01', INTERVAL '7 day') g(s);$$, TRUE, TRUE, FALSE, TRUE);
 
 -- Ensure the estimates match when step is decreasing
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series(TIMESTAMPTZ '2024-03-01', TIMESTAMPTZ '2024-02-01', INTERVAL '-1 day') g (s);
-
-$$,
-TRUE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-03-01', TIMESTAMPTZ '2024-02-01', INTERVAL '-1 day') g(s);$$, TRUE, TRUE, FALSE, TRUE);
 
 -- Ensure an empty range estimates 1 row
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series(TIMESTAMPTZ '2024-03-01', TIMESTAMPTZ '2024-02-01', INTERVAL '1 day') g (s);
-
-$$,
-TRUE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series(TIMESTAMPTZ '2024-03-01', TIMESTAMPTZ '2024-02-01', INTERVAL '1 day') g(s);$$, TRUE, TRUE, FALSE, TRUE);
 
 -- Ensure we get the default row estimate for infinity values
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series(TIMESTAMPTZ '-infinity', TIMESTAMPTZ 'infinity', INTERVAL '1 day') g (s);
-
-$$,
-FALSE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series(TIMESTAMPTZ '-infinity', TIMESTAMPTZ 'infinity', INTERVAL '1 day') g(s);$$, FALSE, TRUE, FALSE, TRUE);
 
 -- Ensure the row estimate behaves correctly when step size is zero.
 -- We expect generate_series_timestamp() to throw the error rather than in
@@ -142,85 +93,36 @@ FROM
 -- Ensure the row estimate matches the actual rows
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series(1.0, 25.0) g (s);
-
-$$,
-TRUE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series(1.0, 25.0) g(s);$$, TRUE, TRUE, FALSE, TRUE);
 
 -- As above but with non-default step
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series(1.0, 25.0, 2.0) g (s);
-
-$$,
-TRUE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series(1.0, 25.0, 2.0) g(s);$$, TRUE, TRUE, FALSE, TRUE);
 
 -- Ensure the estimates match when step is decreasing
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series(25.0, 1.0, -1.0) g (s);
-
-$$,
-TRUE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series(25.0, 1.0, -1.0) g(s);$$, TRUE, TRUE, FALSE, TRUE);
 
 -- Ensure an empty range estimates 1 row
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series(25.0, 1.0, 1.0) g (s);
-
-$$,
-TRUE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series(25.0, 1.0, 1.0) g(s);$$, TRUE, TRUE, FALSE, TRUE);
 
 -- Ensure we get the default row estimate for error cases (infinity/NaN values
 -- and zero step size)
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series('-infinity'::numeric, 'infinity'::numeric, 1.0) g (s);
-
-$$,
-FALSE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series('-infinity'::NUMERIC, 'infinity'::NUMERIC, 1.0) g(s);$$, FALSE, TRUE, FALSE, TRUE);
 
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series(1.0, 25.0, 'NaN'::numeric) g (s);
-
-$$,
-FALSE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series(1.0, 25.0, 'NaN'::NUMERIC) g(s);$$, FALSE, TRUE, FALSE, TRUE);
 
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM generate_series(25.0, 2.0, 0.0) g (s);
-
-$$,
-FALSE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM generate_series(25.0, 2.0, 0.0) g(s);$$, FALSE, TRUE, FALSE, TRUE);
 
 --
 -- Test ScalarArrayOpExpr row estimates for <> ALL for arrays with NULLs.  We
@@ -230,32 +132,12 @@ TRUE);
 -- Try a const array containing a NULL
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM tenk1
-            WHERE
-                unique1 <> ALL (ARRAY[1, 2, 99, NULL]);
-
-$$,
-FALSE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM tenk1 WHERE unique1 <> ALL (ARRAY[1, 2, 99, NULL]);$$, FALSE, TRUE, FALSE, TRUE);
 
 -- Try a non-const array containing a NULL
 SELECT
     explain_mask_costs ($$
-        SELECT
-            * FROM tenk1
-            WHERE
-                unique1 <> ALL (ARRAY[1, 2, 98, (
-                        SELECT
-                            99), NULL]);
-
-$$,
-FALSE,
-TRUE,
-FALSE,
-TRUE);
+SELECT * FROM tenk1 WHERE unique1 <> ALL (ARRAY[1, 2, 98, (SELECT 99), NULL]);$$, FALSE, TRUE, FALSE, TRUE);
 
 -- Verify that scalarineqsel() works on "char" columns
 CREATE TEMP TABLE char_table_1 AS

@@ -440,27 +440,16 @@ s/AS ('[^\']+')(?:\s*,\s*('[^\']+'|AAKEYWCONST\d+AA))?/AS CODEPARTB${i}CODEPARTB
 	}
 	$self->{'query'} = join( '', @temp_content );
 
-        # replace all inline dollar-quoted constants, $$...$$ or $tag$...$tag$,
-        # but leave untouched the
-        # ones that are not real string constants: PL/pgSQL code bodies
-        # introduced by AS (function body) or DO (anonymous block, with an
-        # optional LANGUAGE clause) -- the keyword and the opening $$ can be
-        # separated by a newline -- and MySQL DELIMITER $$ directives. The
-        # prefix is consumed but rewritten as-is so it is skipped without looping.
-        $self->{'query'} =~ s{
-                (\bAS\s+ | \bDO\s+(?:LANGUAGE\s+\w+\s+)? | \bDELIMITER[ \t]+)?   # $1: skip prefix, kept verbatim
-                ((\$(?:[A-Za-z_]\w*)?\$)[ ]*\S[^\n\r]*?\3)                     # $2: inline $$...$$ or $tag$...$tag$
-        }{
-                if ( defined $1 ) {
-                        "$1$2";
-                }
-                else {
-                        $self->{'keyword_constant'}{$j} = $2;
-                        my $placeholder = 'AAKEYWCONST' . $j . 'AA';
-                        $j++;
-                        $placeholder;
-                }
-        }isexg;
+	# Replace all dollar-quoted string constants, $$...$$ or $tag$...$tag$,
+	# on one or several lines, by a placeholder so that their content is not
+	# changed. The ones that are not string constants are left untouched:
+	# the code bodies introduced by AS (function body) or DO (anonymous
+	# block, with an optional LANGUAGE clause), the keyword and the opening
+	# delimiter can be separated by a newline, and the MySQL DELIMITER $$
+	# directive. The query is read from left to right to know which closing
+	# delimiter ends a code body, the dollar quotes in comments, quoted
+	# strings or identifiers are skipped.
+	$self->{'query'} = $self->_hide_dollar_constants( $self->{'query'}, \$j );
 
         # Store values of code that must not be changed following the given placeholder
 	if ( $self->{'placeholder'} ) {
@@ -492,6 +481,92 @@ s/AS ('[^\']+')(?:\s*,\s*('[^\']+'|AAKEYWCONST\d+AA))?/AS CODEPARTB${i}CODEPARTB
 	$self->_quote_comment_stmt( \$self->{'query'} );
 
 	return $self->{'query'};
+}
+
+=head2 _hide_dollar_constants
+
+Replace the dollar-quoted string constants of a query by AAKEYWCONSTnAA
+placeholders, the content is stored in $self->{'keyword_constant'}. The
+dollar-quoted code bodies of functions and DO blocks are kept, see query().
+In a code body, only the constants on a single line are replaced, the ones
+on several lines are often dynamic queries that are formatted.
+The second parameter is a reference to the counter of the placeholders.
+
+=cut
+
+sub _hide_dollar_constants {
+	my ( $self, $str, $count ) = @_;
+
+	my $out    = '';
+	my @bodies = ();    # closing delimiters of the code bodies being read
+	my $delim  = '';    # statement delimiter set by a MySQL DELIMITER
+	pos($str) = 0;
+	while (
+		$str =~ m{\G(.*?)(
+			  --[^\n]*                                # comment
+			| /\*.*?\*/                               # C style comment
+			| '[^']*'                                 # string
+			| "[^"]*"                                 # quoted identifier
+			| \bDELIMITER[ \t]+\S+                    # MySQL delimiter
+			| (?:(?<![\w\$])|(?<=\$\d)|(?<=\$\d\d))      # not in an identifier,
+			  \$(?:[A-Za-z_]\w*)?\$                    # dollar quote delimiter
+		)}gcsix
+	  )
+	{
+		my ( $before, $tok ) = ( $1, $2 );
+		$out .= $before;
+		my $end = pos($str);
+		if ( $tok !~ /^\$/ ) {
+			if ( $tok =~ /^DELIMITER[ \t]+(\S+)/i ) {
+				$delim = ( $1 eq ';' ) ? '' : $1;
+			}
+			$out .= $tok;
+			next;
+		}
+
+		# End of the code body being read or a MySQL statement delimiter
+		if ( ( @bodies and $tok eq $bodies[-1] ) ) {
+			pop(@bodies);
+			$out .= $tok;
+			next;
+		}
+		if ( $delim ne '' and $tok eq $delim ) {
+			$out .= $tok;
+			next;
+		}
+
+		# Start of the code body of a function or of a DO block
+		if ( substr( $out, -200 ) =~ /(?:\bAS|\bDO(?:\s+LANGUAGE\s+\w+)?)\s+$/is ) {
+			push( @bodies, $tok );
+			$out .= $tok;
+			next;
+		}
+
+		# String constant, kept as is when it is not terminated. In a code
+		# body, a constant on several lines is often a dynamic query, like
+		# with EXECUTE or format(), that is formatted: only the constants on
+		# a single line are kept.
+		my $close = index( $str, $tok, $end );
+		if (
+			$close < 0
+			or (
+				@bodies
+				and substr( $str, $end, $close - $end ) !~ /^[ ]*\S[^\n\r]*$/
+			)
+		  )
+		{
+			$out .= $tok;
+			next;
+		}
+		my $constant = $tok . substr( $str, $end, $close + length($tok) - $end );
+		$self->{'keyword_constant'}{$$count} = $constant;
+		$out .= 'AAKEYWCONST' . $$count . 'AA';
+		$$count++;
+		pos($str) = $close + length($tok);
+	}
+	$out .= substr( $str, pos($str) // 0 );
+
+	return $out;
 }
 
 =head2 content

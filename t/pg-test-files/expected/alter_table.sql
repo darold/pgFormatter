@@ -3852,49 +3852,49 @@ INSERT INTO rewrite_test
 
 -- empty[12] don't need rewrite, but notempty[12]_rewrite will force one
 SELECT
-    check_ddl_rewrite ('rewrite_test', $$ ALTER TABLE rewrite_test
-            ADD COLUMN empty1 text,
-            ADD COLUMN notempty1_rewrite serial;
-
+    check_ddl_rewrite ('rewrite_test', $$
+  ALTER TABLE rewrite_test
+      ADD COLUMN empty1 text,
+      ADD COLUMN notempty1_rewrite serial;
 $$);
 
 SELECT
-    check_ddl_rewrite ('rewrite_test', $$ ALTER TABLE rewrite_test
-            ADD COLUMN notempty2_rewrite serial,
-            ADD COLUMN empty2 text;
-
+    check_ddl_rewrite ('rewrite_test', $$
+    ALTER TABLE rewrite_test
+        ADD COLUMN notempty2_rewrite serial,
+        ADD COLUMN empty2 text;
 $$);
 
 -- also check that fast defaults cause no problem, first without rewrite
 SELECT
-    check_ddl_rewrite ('rewrite_test', $$ ALTER TABLE rewrite_test
-            ADD COLUMN empty3 text,
-            ADD COLUMN notempty3_norewrite int DEFAULT 42;
-
+    check_ddl_rewrite ('rewrite_test', $$
+    ALTER TABLE rewrite_test
+        ADD COLUMN empty3 text,
+        ADD COLUMN notempty3_norewrite int default 42;
 $$);
 
 SELECT
-    check_ddl_rewrite ('rewrite_test', $$ ALTER TABLE rewrite_test
-            ADD COLUMN notempty4_norewrite int DEFAULT 42,
-            ADD COLUMN empty4 text;
-
+    check_ddl_rewrite ('rewrite_test', $$
+    ALTER TABLE rewrite_test
+        ADD COLUMN notempty4_norewrite int default 42,
+        ADD COLUMN empty4 text;
 $$);
 
 -- then with rewrite
 SELECT
-    check_ddl_rewrite ('rewrite_test', $$ ALTER TABLE rewrite_test
-            ADD COLUMN empty5 text,
-            ADD COLUMN notempty5_norewrite int DEFAULT 42,
-            ADD COLUMN notempty5_rewrite serial;
-
+    check_ddl_rewrite ('rewrite_test', $$
+    ALTER TABLE rewrite_test
+        ADD COLUMN empty5 text,
+        ADD COLUMN notempty5_norewrite int default 42,
+        ADD COLUMN notempty5_rewrite serial;
 $$);
 
 SELECT
-    check_ddl_rewrite ('rewrite_test', $$ ALTER TABLE rewrite_test
-            ADD COLUMN notempty6_rewrite serial,
-            ADD COLUMN empty6 text,
-            ADD COLUMN notempty6_norewrite int DEFAULT 42;
-
+    check_ddl_rewrite ('rewrite_test', $$
+    ALTER TABLE rewrite_test
+        ADD COLUMN notempty6_rewrite serial,
+        ADD COLUMN empty6 text,
+        ADD COLUMN notempty6_norewrite int default 42;
 $$);
 
 -- cleanup
