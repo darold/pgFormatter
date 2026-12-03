@@ -496,28 +496,24 @@ FROM
     voo;
 
 -- Check aliased target relation
-INSERT INTO foo AS bar DEFAULT
-    VALUES
-    RETURNING
-        *;
+INSERT INTO foo AS bar DEFAULT VALUES
+RETURNING
+    *;
 
 -- ok
-INSERT INTO foo AS bar DEFAULT
-    VALUES
-    RETURNING
-        foo.*;
+INSERT INTO foo AS bar DEFAULT VALUES
+RETURNING
+    foo.*;
 
 -- fails, wrong name
-INSERT INTO foo AS bar DEFAULT
-    VALUES
-    RETURNING
-        bar.*;
+INSERT INTO foo AS bar DEFAULT VALUES
+RETURNING
+    bar.*;
 
 -- ok
-INSERT INTO foo AS bar DEFAULT
-    VALUES
-    RETURNING
-        bar.f3;
+INSERT INTO foo AS bar DEFAULT VALUES
+RETURNING
+    bar.f3;
 
 -- ok
 --
@@ -534,35 +530,30 @@ VALUES
     (3, 'zoo2', 57, 99);
 
 -- Error cases
-INSERT INTO foo DEFAULT
-    VALUES
-    RETURNING
-        WITH (
-            nonsuch AS something) *;
+INSERT INTO foo DEFAULT VALUES
+RETURNING
+    WITH (
+        nonsuch AS something) *;
 
-INSERT INTO foo DEFAULT
-    VALUES
-    RETURNING
-        WITH (
-            new AS foo) *;
+INSERT INTO foo DEFAULT VALUES
+RETURNING
+    WITH (
+        new AS foo) *;
 
-INSERT INTO foo DEFAULT
-    VALUES
-    RETURNING
-        WITH (
-            old AS o, new AS n, old AS o) *;
+INSERT INTO foo DEFAULT VALUES
+RETURNING
+    WITH (
+        old AS o, new AS n, old AS o) *;
 
-INSERT INTO foo DEFAULT
-    VALUES
-    RETURNING
-        WITH (
-            old AS o, new AS n, new AS n) *;
+INSERT INTO foo DEFAULT VALUES
+RETURNING
+    WITH (
+        old AS o, new AS n, new AS n) *;
 
-INSERT INTO foo DEFAULT
-    VALUES
-    RETURNING
-        WITH (
-            old AS x, new AS x) *;
+INSERT INTO foo DEFAULT VALUES
+RETURNING
+    WITH (
+        old AS x, new AS x) *;
 
 -- INSERT has NEW, but not OLD
 EXPLAIN (

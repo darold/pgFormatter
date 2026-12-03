@@ -897,20 +897,19 @@ WHERE
 
 EXPLAIN (
     COSTS OFF
-) WITH x AS MATERIALIZED (INSERT INTO tenk1 DEFAULT
-        VALUES
-        RETURNING
-            unique1)
-        SELECT
-            count(*)
-        FROM
-            tenk1 a
-        WHERE
-            unique1 IN (
-                SELECT
-                    *
-                FROM
-                    x);
+) WITH x AS MATERIALIZED (INSERT INTO tenk1 DEFAULT VALUES
+    RETURNING
+        unique1)
+    SELECT
+        count(*)
+    FROM
+        tenk1 a
+    WHERE
+        unique1 IN (
+            SELECT
+                *
+            FROM
+                x);
 
 -- test that pathkeys from a materialized CTE are propagated up to the
 -- outer query
@@ -3533,15 +3532,13 @@ CREATE TEMP TABLE id_alw4 (
 );
 
 WITH t4 AS (
-    INSERT INTO id_alw4 DEFAULT
-        VALUES
-        RETURNING
-            i
-)
-INSERT INTO id_alw3_view DEFAULT
-    VALUES
+    INSERT INTO id_alw4 DEFAULT VALUES
     RETURNING
-        i;
+        i
+)
+INSERT INTO id_alw3_view DEFAULT VALUES
+RETURNING
+    i;
 
 SELECT
     *

@@ -791,7 +791,9 @@ CREATE TABLE nulltest (
     col5 dcheck CHECK (col5 IN ('c', 'd'))
 );
 
-INSERT INTO nulltest DEFAULT VALUES; INSERT INTO nulltest
+INSERT INTO nulltest DEFAULT VALUES;
+
+INSERT INTO nulltest
     VALUES ('a', 'b', 'c', 'd', 'c');
 
 -- Good
@@ -890,7 +892,9 @@ INSERT INTO defaulttest (col4)
 ALTER TABLE defaulttest
     ALTER COLUMN col5 DROP DEFAULT;
 
-INSERT INTO defaulttest DEFAULT VALUES; -- succeeds, inserts domain default
+INSERT INTO defaulttest DEFAULT VALUES;
+
+-- succeeds, inserts domain default
 -- We used to treat SET DEFAULT NULL as equivalent to DROP DEFAULT; wrong
 ALTER TABLE defaulttest
     ALTER COLUMN col5 SET DEFAULT NULL;
@@ -902,7 +906,9 @@ INSERT INTO defaulttest (col4)
 ALTER TABLE defaulttest
     ALTER COLUMN col5 DROP DEFAULT;
 
-INSERT INTO defaulttest DEFAULT VALUES; INSERT INTO defaulttest DEFAULT VALUES;
+INSERT INTO defaulttest DEFAULT VALUES;
+
+INSERT INTO defaulttest DEFAULT VALUES;
 
 -- Test defaults with copy
 COPY defaulttest(col5) FROM stdin;
@@ -923,7 +929,9 @@ CREATE TABLE domnotnull (
     col2 dnotnulltest
 );
 
-INSERT INTO domnotnull DEFAULT VALUES; ALTER DOMAIN dnotnulltest SET NOT NULL;
+INSERT INTO domnotnull DEFAULT VALUES;
+
+ALTER DOMAIN dnotnulltest SET NOT NULL;
 
 -- fails
 UPDATE
@@ -993,6 +1001,7 @@ CREATE TABLE domdeftest (
 );
 
 INSERT INTO domdeftest DEFAULT VALUES;
+
 SELECT
     *
 FROM
@@ -1001,6 +1010,7 @@ FROM
 ALTER DOMAIN ddef1 SET DEFAULT '42';
 
 INSERT INTO domdeftest DEFAULT VALUES;
+
 SELECT
     *
 FROM
@@ -1009,6 +1019,7 @@ FROM
 ALTER DOMAIN ddef1 DROP DEFAULT;
 
 INSERT INTO domdeftest DEFAULT VALUES;
+
 SELECT
     *
 FROM
@@ -1075,7 +1086,9 @@ CREATE TABLE domconnotnulltest (
     col2 connotnull
 );
 
-INSERT INTO domconnotnulltest DEFAULT VALUES; ALTER DOMAIN connotnull ADD NOT NULL;
+INSERT INTO domconnotnulltest DEFAULT VALUES;
+
+ALTER DOMAIN connotnull ADD NOT NULL;
 
 -- fails
 UPDATE

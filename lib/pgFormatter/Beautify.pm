@@ -3913,15 +3913,13 @@ sub beautify {
 			$self->{'_current_sql_stmt'} = '';
 			$self->{'break'} = "\n" unless ( $self->{'spaces'} != 0 );
 
-#$self->_new_line($token,$last) if ($last !~ /^(VALUES|IMPLICIT|ASSIGNMENT)$/i);
-			$self->_new_line( $token, $last ) if ( $last !~ /^VALUES$/i );
+			$self->_new_line( $token, $last );
 
 			# Add an additional newline after ; when we are not in a function
 			if (    $self->{'_is_in_block'} == -1
 				and !$self->{'_is_in_work'}
 				and !$self->{'_language_sql'}
-				and !$self->{'_is_in_declare'}
-				and uc($last) ne 'VALUES' )
+				and !$self->{'_is_in_declare'} )
 			{
 				$self->{'_new_line'} = 0;
 				$self->_new_line( $token, $last );
@@ -4018,6 +4016,23 @@ sub beautify {
 			{
 				$self->_add_token($token);
 				$self->{'no_break'} = 1;
+				$last = $self->_set_last( $token, $last );
+				next;
+			}
+			# INSERT ... DEFAULT VALUES: no list of values follows, keep it
+			# on the line of the INSERT. What follows, like a RETURNING
+			# clause, starts a new line and the level is increased like
+			# after the VALUES of a list of values, RETURNING goes back.
+			elsif ( $token =~ /^VALUES$/i && defined $last
+				and uc($last) eq 'DEFAULT' )
+			{
+				$self->_add_token($token);
+				$self->_new_line( $token, $last )
+				  if (  defined $self->_next_token
+					and $self->_next_token !~ /^[;\)]$/
+					and !$self->{'wrap_after'}
+					and !$self->{'compact_clause_body'} );
+				$self->_over( $token, $last );
 				$last = $self->_set_last( $token, $last );
 				next;
 			}

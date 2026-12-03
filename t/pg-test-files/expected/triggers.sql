@@ -276,7 +276,9 @@ CREATE TRIGGER after_upd_row_trig
     FOR EACH ROW
     EXECUTE PROCEDURE trigger_func ('after_upd_row');
 
-INSERT INTO main_table DEFAULT VALUES; UPDATE
+INSERT INTO main_table DEFAULT VALUES;
+
+UPDATE
     main_table
 SET
     a = a + 1
@@ -671,18 +673,30 @@ CREATE TRIGGER trigtest_a_stmt_tg
     FOR EACH statement
     EXECUTE PROCEDURE trigtest ();
 
-INSERT INTO trigtest DEFAULT VALUES; ALTER TABLE trigtest DISABLE TRIGGER trigtest_b_row_tg;
+INSERT INTO trigtest DEFAULT VALUES;
 
-INSERT INTO trigtest DEFAULT VALUES; ALTER TABLE trigtest DISABLE TRIGGER USER;
+ALTER TABLE trigtest DISABLE TRIGGER trigtest_b_row_tg;
 
-INSERT INTO trigtest DEFAULT VALUES; ALTER TABLE trigtest ENABLE TRIGGER trigtest_a_stmt_tg;
+INSERT INTO trigtest DEFAULT VALUES;
 
-INSERT INTO trigtest DEFAULT VALUES; SET session_replication_role = REPLICA;
+ALTER TABLE trigtest DISABLE TRIGGER USER;
 
-INSERT INTO trigtest DEFAULT VALUES; -- does not trigger
+INSERT INTO trigtest DEFAULT VALUES;
+
+ALTER TABLE trigtest ENABLE TRIGGER trigtest_a_stmt_tg;
+
+INSERT INTO trigtest DEFAULT VALUES;
+
+SET session_replication_role = REPLICA;
+
+INSERT INTO trigtest DEFAULT VALUES;
+
+-- does not trigger
 ALTER TABLE trigtest ENABLE ALWAYS TRIGGER trigtest_a_stmt_tg;
 
-INSERT INTO trigtest DEFAULT VALUES; -- now it does
+INSERT INTO trigtest DEFAULT VALUES;
+
+-- now it does
 RESET session_replication_role;
 
 INSERT INTO trigtest2
@@ -711,6 +725,7 @@ FROM
 
 -- ensure we still insert, even when all triggers are disabled
 INSERT INTO trigtest DEFAULT VALUES;
+
 SELECT
     *
 FROM

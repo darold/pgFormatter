@@ -256,7 +256,9 @@ CREATE TABLE past_inh_child ()
 INHERITS (
     past_inh_parent
 );
-INSERT INTO past_inh_child DEFAULT VALUES; INSERT INTO past_inh_child DEFAULT VALUES; ANALYZE past_inh_parent;
+INSERT INTO past_inh_child DEFAULT VALUES;
+INSERT INTO past_inh_child DEFAULT VALUES;
+ANALYZE past_inh_parent;
 SELECT
     reltuples,
     relhassubclass

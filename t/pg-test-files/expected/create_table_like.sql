@@ -76,6 +76,7 @@ CREATE TABLE inhf (
 );
 
 INSERT INTO inhf DEFAULT VALUES;
+
 SELECT
     *
 FROM

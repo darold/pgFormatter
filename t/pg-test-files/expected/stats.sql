@@ -103,10 +103,22 @@ CREATE TABLE trunc_stats_test5 (
 );
 
 -- check that n_live_tup is reset to 0 after truncate
-INSERT INTO trunc_stats_test DEFAULT VALUES; INSERT INTO trunc_stats_test DEFAULT VALUES; INSERT INTO trunc_stats_test DEFAULT VALUES; TRUNCATE trunc_stats_test;
+INSERT INTO trunc_stats_test DEFAULT VALUES;
+
+INSERT INTO trunc_stats_test DEFAULT VALUES;
+
+INSERT INTO trunc_stats_test DEFAULT VALUES;
+
+TRUNCATE trunc_stats_test;
 
 -- test involving a truncate in a transaction; 4 ins but only 1 live
-INSERT INTO trunc_stats_test1 DEFAULT VALUES; INSERT INTO trunc_stats_test1 DEFAULT VALUES; INSERT INTO trunc_stats_test1 DEFAULT VALUES; UPDATE
+INSERT INTO trunc_stats_test1 DEFAULT VALUES;
+
+INSERT INTO trunc_stats_test1 DEFAULT VALUES;
+
+INSERT INTO trunc_stats_test1 DEFAULT VALUES;
+
+UPDATE
     trunc_stats_test1
 SET
     id = id + 10
@@ -127,16 +139,24 @@ COMMIT;
 
 -- use a savepoint: 1 insert, 1 live
 BEGIN;
-INSERT INTO trunc_stats_test2 DEFAULT VALUES; INSERT INTO trunc_stats_test2 DEFAULT VALUES; SAVEPOINT p1;
-INSERT INTO trunc_stats_test2 DEFAULT VALUES; TRUNCATE trunc_stats_test2;
-INSERT INTO trunc_stats_test2 DEFAULT VALUES; RELEASE SAVEPOINT p1;
+INSERT INTO trunc_stats_test2 DEFAULT VALUES;
+INSERT INTO trunc_stats_test2 DEFAULT VALUES;
+SAVEPOINT p1;
+INSERT INTO trunc_stats_test2 DEFAULT VALUES;
+TRUNCATE trunc_stats_test2;
+INSERT INTO trunc_stats_test2 DEFAULT VALUES;
+RELEASE SAVEPOINT p1;
 COMMIT;
 
 -- rollback a savepoint: this should count 4 inserts and have 2
 -- live tuples after commit (and 2 dead ones due to aborted subxact)
 BEGIN;
-INSERT INTO trunc_stats_test3 DEFAULT VALUES; INSERT INTO trunc_stats_test3 DEFAULT VALUES; SAVEPOINT p1;
-INSERT INTO trunc_stats_test3 DEFAULT VALUES; INSERT INTO trunc_stats_test3 DEFAULT VALUES; TRUNCATE trunc_stats_test3;
+INSERT INTO trunc_stats_test3 DEFAULT VALUES;
+INSERT INTO trunc_stats_test3 DEFAULT VALUES;
+SAVEPOINT p1;
+INSERT INTO trunc_stats_test3 DEFAULT VALUES;
+INSERT INTO trunc_stats_test3 DEFAULT VALUES;
+TRUNCATE trunc_stats_test3;
 INSERT INTO trunc_stats_test3 DEFAULT VALUES;
 ROLLBACK TO SAVEPOINT p1;
 
@@ -144,12 +164,20 @@ COMMIT;
 
 -- rollback a truncate: this should count 2 inserts and produce 2 dead tuples
 BEGIN;
-INSERT INTO trunc_stats_test4 DEFAULT VALUES; INSERT INTO trunc_stats_test4 DEFAULT VALUES; TRUNCATE trunc_stats_test4;
+INSERT INTO trunc_stats_test4 DEFAULT VALUES;
+INSERT INTO trunc_stats_test4 DEFAULT VALUES;
+TRUNCATE trunc_stats_test4;
 INSERT INTO trunc_stats_test4 DEFAULT VALUES;
 ROLLBACK;
 
 -- truncate-only flush: this should count 3 inserts, 1 update and 1 delete.
-INSERT INTO trunc_stats_test5 DEFAULT VALUES; INSERT INTO trunc_stats_test5 DEFAULT VALUES; INSERT INTO trunc_stats_test5 DEFAULT VALUES; UPDATE
+INSERT INTO trunc_stats_test5 DEFAULT VALUES;
+
+INSERT INTO trunc_stats_test5 DEFAULT VALUES;
+
+INSERT INTO trunc_stats_test5 DEFAULT VALUES;
+
+UPDATE
     trunc_stats_test5
 SET
     id = id + 10
@@ -471,18 +499,21 @@ SELECT
 CREATE TABLE drop_stats_test ();
 
 INSERT INTO drop_stats_test DEFAULT VALUES;
+
 SELECT
     'drop_stats_test'::regclass::oid AS drop_stats_test_oid \gset
 
 CREATE TABLE drop_stats_test_xact ();
 
 INSERT INTO drop_stats_test_xact DEFAULT VALUES;
+
 SELECT
     'drop_stats_test_xact'::regclass::oid AS drop_stats_test_xact_oid \gset
 
 CREATE TABLE drop_stats_test_subxact ();
 
 INSERT INTO drop_stats_test_subxact DEFAULT VALUES;
+
 SELECT
     'drop_stats_test_subxact'::regclass::oid AS drop_stats_test_subxact_oid \gset
 
@@ -559,7 +590,8 @@ SELECT
     pg_stat_get_live_tuples(:drop_stats_test_subxact_oid);
 
 BEGIN;
-INSERT INTO drop_stats_test_subxact DEFAULT VALUES; SAVEPOINT sp1;
+INSERT INTO drop_stats_test_subxact DEFAULT VALUES;
+SAVEPOINT sp1;
 INSERT INTO drop_stats_test_subxact DEFAULT VALUES;
 SELECT
     pg_stat_get_xact_tuples_inserted(:drop_stats_test_subxact_oid);

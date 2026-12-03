@@ -3449,6 +3449,7 @@ CREATE OR REPLACE FUNCTION mv_action ()
     LANGUAGE sql
     AS '
     INSERT INTO public.sro_trojan_table DEFAULT VALUES;
+
 SELECT
     TRUE;
 ';
@@ -3974,7 +3975,8 @@ ORDER BY
 TABLE information_schema.applicable_roles
 ORDER BY
     role_name COLLATE "C";
-INSERT INTO datdba_only DEFAULT VALUES; SAVEPOINT q;
+INSERT INTO datdba_only DEFAULT VALUES;
+SAVEPOINT q;
 DELETE FROM datdba_only;
 ROLLBACK TO q;
 
@@ -3983,6 +3985,7 @@ SET SESSION AUTHORIZATION regress_priv_user2;
 TABLE information_schema.enabled_roles;
 
 INSERT INTO datdba_only DEFAULT VALUES;
+
 ROLLBACK;
 
 -- test default ACLs

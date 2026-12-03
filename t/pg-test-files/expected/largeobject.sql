@@ -90,8 +90,7 @@ And then my heart with pleasure fills,
 And dances with the daffodils.
 
          -- William Wordsworth
-'
-)
+')
 FROM
     lotest_stash_values;
 -- lo_close(fd integer) returns integer

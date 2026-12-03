@@ -28,7 +28,9 @@ FROM
 INSERT INTO abbrev_abort_uuids (id)
     VALUES (0);
 
-INSERT INTO abbrev_abort_uuids DEFAULT VALUES; INSERT INTO abbrev_abort_uuids DEFAULT VALUES;
+INSERT INTO abbrev_abort_uuids DEFAULT VALUES;
+
+INSERT INTO abbrev_abort_uuids DEFAULT VALUES;
 
 -- add just a few duplicates
 INSERT INTO abbrev_abort_uuids (abort_increasing, abort_decreasing, noabort_increasing, noabort_decreasing)

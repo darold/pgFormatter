@@ -76,7 +76,9 @@ INSERT INTO J2_TBL
 -- useful in some tests below
 CREATE temp TABLE onerow ();
 
-INSERT INTO onerow DEFAULT VALUES; ANALYZE onerow;
+INSERT INTO onerow DEFAULT VALUES;
+
+ANALYZE onerow;
 
 --
 -- CORRELATION NAMES
@@ -2670,7 +2672,6 @@ WHERE
 -- the whole-row IS NULL above: matched rows pass both tests.
 CREATE temp TABLE tbl_zero ();
 INSERT INTO tbl_zero DEFAULT VALUES;
-
 -- should not be reduced
 EXPLAIN (
     COSTS OFF

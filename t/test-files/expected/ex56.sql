@@ -35,20 +35,18 @@ LANGUAGE SQL
 AS $$
     INSERT INTO tbl
         VALUES (a);
-    INSERT INTO foo AS bar DEFAULT
-        VALUES
-        RETURNING
-            foo.*;
+    INSERT INTO foo AS bar DEFAULT VALUES
+    RETURNING
+        foo.*;
     INSERT INTO tbl
         VALUES (b)
     RETURNING
         b;
 $$;
 
-INSERT INTO foo AS bar DEFAULT
-    VALUES
-    RETURNING
-        foo.*;
+INSERT INTO foo AS bar DEFAULT VALUES
+RETURNING
+    foo.*;
 
 CREATE TYPE foo AS enum (
     'busy',

@@ -577,7 +577,9 @@ CREATE TABLE bit_defaults (
 );
 
 \d bit_defaults
-INSERT INTO bit_defaults DEFAULT VALUES; TABLE bit_defaults;
+INSERT INTO bit_defaults DEFAULT VALUES;
+
+TABLE bit_defaults;
 
 -- test non-error-throwing API for some core types
 SELECT

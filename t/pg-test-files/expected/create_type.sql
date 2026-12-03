@@ -158,6 +158,7 @@ CREATE TABLE default_test (
 );
 
 INSERT INTO default_test DEFAULT VALUES;
+
 SELECT
     *
 FROM

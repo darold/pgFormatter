@@ -53,10 +53,8 @@ COPY ( DELETE FROM copydml_test
 \copy (update copydml_test set t = 'g' where t = 'f' returning id) to stdout;
 \copy (delete from copydml_test where t = 'g' returning id) to stdout;
 -- Error cases
-COPY (INSERT INTO copydml_test DEFAULT
-        values
-)
-        TO stdout;
+COPY (INSERT INTO copydml_test DEFAULT values)
+    TO stdout;
 
 COPY ( UPDATE
         copydml_test
@@ -71,10 +69,8 @@ CREATE RULE qqq AS ON INSERT TO copydml_test
     DO INSTEAD
     NOTHING;
 
-COPY (INSERT INTO copydml_test DEFAULT
-        values
-)
-        TO stdout;
+COPY (INSERT INTO copydml_test DEFAULT values)
+    TO stdout;
 
 DROP RULE qqq ON copydml_test;
 
@@ -82,10 +78,8 @@ CREATE RULE qqq AS ON INSERT TO copydml_test
     DO ALSO
     DELETE FROM copydml_test;
 
-COPY (INSERT INTO copydml_test DEFAULT
-        values
-)
-        TO stdout;
+COPY (INSERT INTO copydml_test DEFAULT values)
+    TO stdout;
 
 DROP RULE qqq ON copydml_test;
 
@@ -95,10 +89,8 @@ CREATE RULE qqq AS ON INSERT TO copydml_test
 
 DELETE FROM copydml_test);
 
-COPY (INSERT INTO copydml_test DEFAULT
-        values
-)
-        TO stdout;
+COPY (INSERT INTO copydml_test DEFAULT values)
+    TO stdout;
 
 DROP RULE qqq ON copydml_test;
 
@@ -107,10 +99,8 @@ CREATE RULE qqq AS ON INSERT TO copydml_test WHERE
         DO INSTEAD
         DELETE FROM copydml_test;
 
-COPY (INSERT INTO copydml_test DEFAULT
-        values
-)
-        TO stdout;
+COPY (INSERT INTO copydml_test DEFAULT values)
+    TO stdout;
 
 DROP RULE qqq ON copydml_test;
 
@@ -180,16 +170,18 @@ DROP RULE qqq ON copydml_test;
 
 CREATE RULE qqq AS ON DELETE TO copydml_test
     DO ALSO
-    INSERT INTO copydml_test DEFAULT VALUES; COPY ( DELETE FROM copydml_test)
+    INSERT INTO copydml_test DEFAULT VALUES;
+
+COPY ( DELETE FROM copydml_test)
     TO stdout;
 
 DROP RULE qqq ON copydml_test;
 
 CREATE RULE qqq AS ON DELETE TO copydml_test
     DO INSTEAD
-    (INSERT INTO copydml_test DEFAULT VALUES; INSERT INTO copydml_test DEFAULT
-    values
-);
+    (INSERT INTO copydml_test DEFAULT VALUES;
+
+INSERT INTO copydml_test DEFAULT values);
 
 COPY ( DELETE FROM copydml_test)
     TO stdout;
@@ -199,7 +191,9 @@ DROP RULE qqq ON copydml_test;
 CREATE RULE qqq AS ON DELETE TO copydml_test
 WHERE OLD.t <> 'f'
         DO INSTEAD
-        INSERT INTO copydml_test DEFAULT VALUES; COPY ( DELETE FROM copydml_test)
+        INSERT INTO copydml_test DEFAULT VALUES;
+
+COPY ( DELETE FROM copydml_test)
     TO stdout;
 
 DROP RULE qqq ON copydml_test;
@@ -208,10 +202,8 @@ CREATE RULE qqq AS ON INSERT TO copydml_test
     DO INSTEAD
     NOTIFY copydml_test;
 
-COPY (INSERT INTO copydml_test DEFAULT
-        values
-)
-        TO stdout;
+COPY (INSERT INTO copydml_test DEFAULT values)
+    TO stdout;
 
 DROP RULE qqq ON copydml_test;
 
