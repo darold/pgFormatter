@@ -394,7 +394,7 @@ s/([\n\r])\s+([EU]*'(?:[^']*)')/$1 . ($self->{ 'space' } x $self->{ 'spaces' }) 
 			# quoted string, must not be changed
 			if ( $language =~ /^internal$/i ) {
 				if ( $temp_content[$j] =~
-					s/AS ('[^\']+'|(\$(?:[A-Za-z_]\w*)?\$)[^\$]*?\2)/AS CODEPARTB${i}CODEPARTB/is )
+					s/AS ('[^\']+'|(\$(?:(?:[A-Za-z_]|[^\x00-\x7F])(?:\w|[^\x00-\x7F])*)?\$)[^\$]*?\2)/AS CODEPARTB${i}CODEPARTB/is )
 				{
 					push( @{ $self->{'placeholder_values'} }, $1 );
 					$i++;
@@ -495,11 +495,10 @@ The second parameter is a reference to the counter of the placeholders.
 =cut
 
 sub _hide_dollar_constants {
-	my ( $self, $str, $count ) = @_;
+	my ( $self, $str, $count, $in_body ) = @_;
 
-	my $out    = '';
-	my @bodies = ();    # end positions of the code bodies being read
-	my $delim  = '';    # statement delimiter set by a MySQL DELIMITER
+	my $out   = '';
+	my $delim = '';    # statement delimiter set by a MySQL DELIMITER
 	pos($str) = 0;
 	while (
 		$str =~ m{\G(.*?)(
@@ -508,8 +507,9 @@ sub _hide_dollar_constants {
 			| '[^']*'                                 # string
 			| "[^"]*"                                 # quoted identifier
 			| \bDELIMITER[ \t]+\S+                    # MySQL delimiter
-			| (?<![\w\$\x80-\x{10FFFF}])              # not in an identifier
-			  \$(?:[[:alpha:]_]\w*)?\$                 # dollar quote delimiter
+			| (?<![\w\$])(?:[A-Za-z_]|[^\x00-\x7F])(?:\w|[^\x00-\x7F])*\$(?:\w|[^\x00-\x7F]|\$)*  # identifier containing a dollar sign
+			| (?:(?<![\w\$])|(?<=\$\d)|(?<=\$\d\d))      # not in an identifier,
+			  \$(?:(?:[A-Za-z_]|[^\x00-\x7F])(?:\w|[^\x00-\x7F])*)?\$                    # dollar quote delimiter
 		)}gcsix
 	  )
 	{
@@ -524,24 +524,30 @@ sub _hide_dollar_constants {
 			next;
 		}
 
-		# A closing delimiter can follow an identifier or be part of a
-		# comment token, so it may not be matched separately above.
-		pop(@bodies) while @bodies and $end > $bodies[-1];
-		if ( @bodies and $end == $bodies[-1] ) {
-			pop(@bodies);
-			$out .= $tok;
-			next;
-		}
+		# MySQL statement delimiter
 		if ( $delim ne '' and $tok eq $delim ) {
 			$out .= $tok;
 			next;
 		}
 
+		# Like PostgreSQL, a dollar-quoted string ends at the first
+		# occurrence of its delimiter, whatever precedes it: an identifier
+		# (price$net$f$), a number (1$f$) or a comment (-- text$f$).
 		my $close = index( $str, $tok, $end );
-		# Start of the code body of a function or of a DO block
-		if ( substr( $out, -200 ) =~ /(?:\bAS|\bDO(?:\s+LANGUAGE\s+\w+)?)\s+$/is ) {
-			push( @bodies, $close + length($tok) ) if $close >= 0;
-			$out .= $tok;
+
+		# Code body of a function or of a DO block, its content is kept
+		# to be formatted, only the constants it contains are replaced.
+		if ( $close >= 0
+			and substr( $out, -200 ) =~ /(?:\bAS|\bDO(?:\s+LANGUAGE\s+\w+)?)\s+$/is )
+		{
+			my $body = $self->_hide_dollar_constants( substr( $str, $end, $close - $end ), $count, 1 );
+
+			# The closing delimiter is moved on its own line when it is
+			# glued to the code, to not be read as part of a word or of
+			# a comment by the tokenizer.
+			$body .= "\n" if ( $body =~ /\S\z/ );
+			$out .= $tok . $body . $tok;
+			pos($str) = $close + length($tok);
 			next;
 		}
 
@@ -552,7 +558,7 @@ sub _hide_dollar_constants {
 		if (
 			$close < 0
 			or (
-				@bodies
+				$in_body
 				and substr( $str, $end, $close - $end ) !~ /^[ ]*\S[^\n\r]*$/
 			)
 		  )
@@ -941,7 +947,7 @@ sub _hide_nested_comments {
 				  [Ee]'(?:[^'\\]|\\.|'')*'
 				| '(?:[^']|'')*'
 				| "(?:[^"]|"")*"
-				| (\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$).*?\2
+				| (\$(?:(?:[A-Za-z_]|[^\x00-\x7F])(?:\w|[^\x00-\x7F])*)?\$).*?\2
 				| --[^\n]*
 				| [^'"\$/\-Ee]+
 			)}gcsx
@@ -1127,11 +1133,11 @@ sub tokenize_sql {
 		|
 		/\*[\ \t\r\n\S]*?\*/      # C style comments
 		|
-		(?:[\w:\@]+[\$]*[\w:\@]*(?:\.(?:\w+|\*)?)*) # words, standard named placeholders, db.table.*, db.*
+		(?:[\w:\@]+(?:[\$\w:\@])*(?:\.(?:\w+|\*)?)*) # words, standard named placeholders, db.table.*, db.*
 		|
-		(?:\$[A-Za-z_]\w*\$) # text delimiter, its tag can not start with a digit
+		(?:\$(?:[A-Za-z_]|[^\x00-\x7F])(?:\w|[^\x00-\x7F])*\$) # text delimiter, its tag can not start with a digit
                 |
-                (?: \$_\$ | \$\d+ | \${1,2} | \$[A-Za-z_]\w*\$) # dollar expressions - eg $_$ $3 $$ $BODY$
+                (?: \$_\$ | \$\d+ | \${1,2} | \$(?:[A-Za-z_]|[^\x00-\x7F])(?:\w|[^\x00-\x7F])*\$) # dollar expressions - eg $_$ $3 $$ $BODY$
                 |
                 (?:\r\n){2,}                      # empty line Windows
                 |
@@ -1155,6 +1161,27 @@ sub tokenize_sql {
 	my @query = grep { /\S/ } @raw;
 	if ( $self->{'keep_newline'} ) {
 		@query = grep { /(?:\S|^[\r\n]+$)/ } @raw;
+	}
+
+	# A word can contain dollar signs, like the identifier price$1$, but the
+	# closing delimiter of an opened dollar-quoted string glued to a word,
+	# like tab$q$ in EXECUTE $q$SELECT * FROM tab$q$, is split from the word.
+	my %dollar_open = ();
+	for ( my $i = 0 ; $i <= $#query ; $i++ ) {
+		if ( $query[$i] =~ /^\$(?:[^\$\s]*)\$$/ ) {
+			if ( exists $dollar_open{ $query[$i] } ) {
+				delete $dollar_open{ $query[$i] };
+			} else {
+				$dollar_open{ $query[$i] } = 1;
+			}
+		}
+		elsif ( %dollar_open and $query[$i] =~ /^([^\$].*?)(\$[^\$\s]*\$)$/s
+			and exists $dollar_open{$2} )
+		{
+			delete $dollar_open{$2};
+			splice( @query, $i, 1, $1, $2 );
+			$i++;
+		}
 	}
 
 	# fix := operator that can not be found when attached to the variable name
