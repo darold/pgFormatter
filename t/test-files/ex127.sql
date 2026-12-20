@@ -3,6 +3,11 @@ Second line with select and from words.
 $body$);
 UPDATE settings SET value = $$line one
 line two$$ WHERE key = 'motd';
+INSERT INTO docs (body) VALUES ($étiquette$First paragraph of text.
+Second line with select and from words.
+$étiquette$);
+UPDATE settings SET value = $本文$line one
+line two$本文$ WHERE key = 'motd';
 INSERT INTO t VALUES ($q$it's a 'quoted' word, select "x" AS "Alias", ''esc'' and ""dq""
 second   line  from   where$q$, 'it''s');
 COMMENT ON TABLE t IS $$Multi
