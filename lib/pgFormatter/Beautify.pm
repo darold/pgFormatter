@@ -498,7 +498,7 @@ sub _hide_dollar_constants {
 	my ( $self, $str, $count ) = @_;
 
 	my $out    = '';
-	my @bodies = ();    # closing delimiters of the code bodies being read
+	my @bodies = ();    # end positions of the code bodies being read
 	my $delim  = '';    # statement delimiter set by a MySQL DELIMITER
 	pos($str) = 0;
 	while (
@@ -508,8 +508,8 @@ sub _hide_dollar_constants {
 			| '[^']*'                                 # string
 			| "[^"]*"                                 # quoted identifier
 			| \bDELIMITER[ \t]+\S+                    # MySQL delimiter
-			| (?:(?<![\w\$])|(?<=\$\d)|(?<=\$\d\d))      # not in an identifier,
-			  \$(?:[A-Za-z_]\w*)?\$                    # dollar quote delimiter
+			| (?<![\w\$\x80-\x{10FFFF}])              # not in an identifier
+			  \$(?:[[:alpha:]_]\w*)?\$                 # dollar quote delimiter
 		)}gcsix
 	  )
 	{
@@ -524,8 +524,10 @@ sub _hide_dollar_constants {
 			next;
 		}
 
-		# End of the code body being read or a MySQL statement delimiter
-		if ( ( @bodies and $tok eq $bodies[-1] ) ) {
+		# A closing delimiter can follow an identifier or be part of a
+		# comment token, so it may not be matched separately above.
+		pop(@bodies) while @bodies and $end > $bodies[-1];
+		if ( @bodies and $end == $bodies[-1] ) {
 			pop(@bodies);
 			$out .= $tok;
 			next;
@@ -535,9 +537,10 @@ sub _hide_dollar_constants {
 			next;
 		}
 
+		my $close = index( $str, $tok, $end );
 		# Start of the code body of a function or of a DO block
 		if ( substr( $out, -200 ) =~ /(?:\bAS|\bDO(?:\s+LANGUAGE\s+\w+)?)\s+$/is ) {
-			push( @bodies, $tok );
+			push( @bodies, $close + length($tok) ) if $close >= 0;
 			$out .= $tok;
 			next;
 		}
@@ -546,7 +549,6 @@ sub _hide_dollar_constants {
 		# body, a constant on several lines is often a dynamic query, like
 		# with EXECUTE or format(), that is formatted: only the constants on
 		# a single line are kept.
-		my $close = index( $str, $tok, $end );
 		if (
 			$close < 0
 			or (
