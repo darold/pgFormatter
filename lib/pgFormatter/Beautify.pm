@@ -3,6 +3,7 @@ package pgFormatter::Beautify;
 use strict;
 use warnings;
 use warnings qw( FATAL );
+no warnings qw( uninitialized );
 use Encode   qw( decode );
 use utf8;
 
