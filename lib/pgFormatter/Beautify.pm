@@ -2938,6 +2938,7 @@ sub beautify {
 		elsif ( $token =~ /^(RETURN|RETURNS)$/i ) {
 			$self->{'_is_in_index'} = 0;
 			if (    uc($token) eq 'RETURNS'
+				and defined $self->_next_token
 				and uc( $self->_next_token() ) eq 'TABLE' )
 			{
 				$self->{'_is_in_returns_table'} = 1;
@@ -3280,7 +3281,7 @@ sub beautify {
 		elsif ( uc($token) eq 'RETURNS' ) {
 			$self->_new_line( $token, $last );
 			$self->_over( $token, $last )
-			  if ( uc( $self->_next_token ) ne 'NULL' );
+			  if ( defined $self->_next_token() and uc( $self->_next_token ) ne 'NULL' );
 		}
 
 		# and before WINDOW
@@ -3509,10 +3510,10 @@ sub beautify {
 			{
 				if (   uc($last) eq 'AS'
 					|| $self->{'_is_in_create'} == 2
-					|| uc( $self->_next_token ) eq 'CASE' )
+					|| (defined $self->_next_token() and uc( $self->_next_token ) eq 'CASE' ))
 				{
 					$self->_new_line( $token, $last )
-					  if (
+					  if ( defined $self->_next_token() and
 						(
 							  !$self->{'_is_in_function'}
 							or $self->_next_token =~ /^CASE$/i
@@ -3773,6 +3774,7 @@ sub beautify {
 			# Format INSERT with multiple values
 			if (    $self->{'_current_sql_stmt'} eq 'INSERT'
 				and $last eq ')'
+			        and defined $self->_next_token()
 				and $self->_next_token eq '(' )
 			{
 				$self->_new_line( $token, $last )
@@ -3820,10 +3822,11 @@ sub beautify {
 				&& $self->{'_is_in_operator'} != 1
 				&& !$self->{'_has_order_by'}
 				&& $self->{'_current_sql_stmt'} !~ /^(GRANT|REVOKE)$/
-				&& (
+				&& (defined $self->_next_token and (
 					$self->_next_token !~ /^('$|\s*\-\-)/is
 					or
 					( $self->_next_token !~ /^'$/is and $self->{'no_comments'} )
+				    )
 				)
 				&& !$self->{'_parenthesis_function_level'}
 				&& (  !$self->{'_col_count'}
@@ -4442,7 +4445,7 @@ sub beautify {
 		elsif (
 			$token =~ /^(?:GROUP|ORDER|LIMIT|EXCEPTION)$/i
 			or
-			( uc($token) eq 'ON' and uc( $self->_next_token() ) eq 'CONFLICT' )
+			( uc($token) eq 'ON' and defined $self->_next_token() and uc( $self->_next_token() ) eq 'CONFLICT' )
 		  )
 		{
 			if (    $self->{'format_type'}
@@ -4451,7 +4454,7 @@ sub beautify {
 			{
 				$self->{'no_break'} = 1;
 			}
-			if ( uc($token) eq 'ORDER' and uc( $self->_next_token() ) eq 'BY' )
+			if ( uc($token) eq 'ORDER' and defined $self->_next_token() and uc( $self->_next_token() ) eq 'BY' )
 			{
 				$self->{'_is_in_order_by'} = 1;
 			}
@@ -4719,7 +4722,7 @@ sub beautify {
 			elsif ( $self->{'_is_in_block'} == -1 && $last ne ',' ) {
 
 	  # END is closing a create function statement so reset position to begining
-				if ( $self->_next_token !~
+				if ( defined $self->_next_token() and $self->_next_token !~
 					/^(IF|LOOP|CASE|INTO|FROM|END|ELSE|AND|OR|WHEN|AS|,)$/i )
 				{
 					$self->_reset_level( $token, $last );
@@ -4765,11 +4768,11 @@ sub beautify {
 					$self->_reset_level( $token, $last );
 				}
 			}
-			if ( $self->_next_token eq ';' ) {
+			if ( defined $self->_next_token() and $self->_next_token eq ';' ) {
 				$self->_set_level( pop( @{ $self->{'_begin_level'} } ),
 					$token, $last );
 			}
-			elsif (!$self->{'_is_in_exception'}
+			elsif (!$self->{'_is_in_exception'} and defined $self->_next_token()
 				and $self->_next_token !~ /^(AS|CASE|FROM|,)$/i )
 			{
 				$self->_back( $token, $last )
@@ -5080,7 +5083,7 @@ sub beautify {
 				|| $self->{'_current_sql_stmt'} eq 'ALTER' )
 		  )
 		{
-			if (
+			if (    defined $self->_next_token and
 				$self->_next_token !~ /^(NOT|NULL|DEFAULT)$/i
 				and (  not defined $last
 					or !$self->{'_is_in_alter'}
