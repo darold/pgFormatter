@@ -704,11 +704,8 @@ sub highlight_code {
 	$next_token //= '';
 
 	# Colorize operators
-	while ( my ( $k, $v ) = each %{ $self->{'dict'}->{'symbols'} } ) {
-		if ( $token eq $k ) {
-			$token = '<span class="sy0">' . $v . '</span>';
-			return $token;
-		}
+	if ( exists $self->{'dict'}->{'symbols'}{$token} ) {
+		return '<span class="sy0">' . $self->{'dict'}->{'symbols'}{$token} . '</span>';
 	}
 
 	# lowercase/uppercase keywords taking care of function with same name,
@@ -5920,11 +5917,11 @@ sub _add_token {
 	}
 
 	# Format cast in function code
-	my $reg = join( '|', @{ $self->{'types'} } );
-	$reg =
-'(?:TIMESTAMP(\s*\(\s*\d+\s*\))? WITH TIME ZONE|TIMESTAMP(\s*\(\s*\d+\s*\))? WITHOUT TIME ZONE|CHARACTER VARYING|'
-	  . $reg . ')';
 	if ( $token =~ /::/ ) {
+		my $reg = join( '|', @{ $self->{'types'} } );
+		$reg =
+'(?:TIMESTAMP(\s*\(\s*\d+\s*\))? WITH TIME ZONE|TIMESTAMP(\s*\(\s*\d+\s*\))? WITHOUT TIME ZONE|CHARACTER VARYING|'
+		  . $reg . ')';
 		$token =~ s/::($reg)/'::' . lc($1)/igse if ( $self->{'uc_types'} == 1 );
 		$token =~ s/::($reg)/'::' . uc($1)/igse if ( $self->{'uc_types'} == 2 );
 		$token =~ s/::($reg)/'::' . ucfirst(lc($1))/igse
@@ -6356,6 +6353,13 @@ sub _is_keyword {
 	# Remove cast if any
 	$token =~ s/::[^:]+$//;
 
+	# Most of the tokens are not keywords, do not go through all the checks
+	# of false positives below for them. QUERY is the only false negative.
+	my $uc_token = uc($token);
+	return 0
+	  if ( !exists $self->_word_set('keywords')->{'exact'}{$uc_token}
+		and $uc_token ne 'QUERY' );
+
 	$next_token //= '';
 
 	# Fix some false positive
@@ -6422,7 +6426,7 @@ sub _is_keyword {
 		  ( $next_token || '' ), "\n";
 	}
 
-	return exists $self->_word_set('keywords')->{'exact'}{ uc($token) } ? 1 : 0;
+	return exists $self->_word_set('keywords')->{'exact'}{$uc_token} ? 1 : 0;
 }
 
 =head2 _is_type
@@ -6441,6 +6445,11 @@ sub _is_type {
 	return 1
 	  if ( uc($token) eq 'TRIGGER'
 		and defined $last_token and uc($last_token) eq 'RETURNS' );
+
+	# Nothing more to check when this is not a type, without its parameters
+	my $uc_type = uc($token);
+	$uc_type =~ s/\s*\(.*//;
+	return 0 if ( !exists $self->_word_set('types')->{'exact'}{$uc_type} );
 
 	if ( $DEBUG and defined $token ) {
 		my ( $package, $filename, $line ) = caller;
@@ -6465,8 +6474,7 @@ sub _is_type {
 		}
 	}
 
-	$token =~ s/\s*\(.*//;    # remove any parameter to the type
-	return exists $self->_word_set('types')->{'exact'}{ uc($token) } ? 1 : 0;
+	return 1;
 }
 
 =head2 _word_set
@@ -6634,13 +6642,14 @@ sub _is_function {
 
 	return undef if ( !$token );
 
-	if ( $token =~ $self->{'functions_re'} ) {
+	# Check the context of the function first, this is
+	# far less expensive than looking for its name.
+	if ( defined $last_token and defined $next_token ) {
+		return undef if ( $next_token ne '(' );
+		return undef if ( $self->{'_is_in_create'} == 1 );
+	}
 
-		# Check the context of the function
-		if ( defined $last_token and defined $next_token ) {
-			return undef if ( $next_token ne '(' );
-			return undef if ( $self->{'_is_in_create'} == 1 );
-		}
+	if ( $token =~ $self->{'functions_re'} ) {
 		return $1;
 	}
 	else
