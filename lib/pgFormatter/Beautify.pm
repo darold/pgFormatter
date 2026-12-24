@@ -595,7 +595,9 @@ sub content {
 	# Indentation of the last line started by the json_build_object layout
 	$self->_json_layout_indent() if ( !defined $new_value );
 
+	$self->_hide_literal_parentheses();
 	$self->{'content'} =~ s/\(\s+\(/\(\(/gs;
+	$self->_restore_literal_parentheses();
 
 	# Replace placeholders with their original dynamic code
 	$self->_restore_dynamic_code( \$self->{'content'} );
@@ -661,6 +663,31 @@ s/CODEPART[B]*(\d+)CODEPART[B]*/$self->{ 'placeholder_values' }[$1]/igs;
 	( my $content = $self->{'content'} ) =~ s/\x{1}//g;
 
 	return $content;
+}
+
+=head2 _hide_literal_parentheses
+
+Hide the parentheses of the strings on several lines, which are not replaced by
+a placeholder like the other ones, of the quoted identifiers and of the comments
+from the replacements done on the whole content. A string after AS is the code
+of a function. They are restored with _restore_literal_parentheses().
+
+=cut
+
+sub _hide_literal_parentheses {
+	my $self = shift;
+
+	$self->{'content'} =~ s{(\bAS\s+'[^']*')|('[^']*'|"[^"]*"|--[^\n]*|/\*.*?\*/)}{
+		my ( $code, $str ) = ( $1, $2 );
+		$str =~ tr/()/\x0e\x0f/ if ( defined $str );
+		defined $code ? $code : $str;
+	}gise;
+}
+
+sub _restore_literal_parentheses {
+	my $self = shift;
+
+	$self->{'content'} =~ tr/\x0e\x0f/()/;
 }
 
 =head2 highlight_code
@@ -5353,6 +5380,9 @@ sub beautify {
 		$self->_new_line();
 	}
 
+	# The replacements below must not change the strings, identifiers and comments
+	$self->_hide_literal_parentheses();
+
 	# Attempt to remove usless spaces
 	$self->{'content'} =~ s/\s+CHECK\s+\(\s+/ CHECK (/igs;
 
@@ -5400,6 +5430,8 @@ sub beautify {
                 $self->{'content'} =~ s/\x02/((/gs;
                 $self->{'content'} =~ s/\x03/))/gs;
 	}
+
+	$self->_restore_literal_parentheses();
 
 	# Add newline after ariga/atlas related comments
 	$self->{'content'} =~ s/(\-\-\s*atlas:[^\n]+)/$1\n/gs;
