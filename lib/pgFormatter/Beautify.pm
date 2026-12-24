@@ -1133,7 +1133,9 @@ sub tokenize_sql {
 		|
 		/\*[\ \t\r\n\S]*?\*/      # C style comments
 		|
-		(?:[\w:\@]+(?:[\$\w:\@])*(?:\.(?:\w+|\*)?)*) # words, standard named placeholders, db.table.*, db.*
+		# words, standard named placeholders, db.table.*, db.*
+		# A @ followed by an operator character starts an operator, like @> or @@
+		(?:(?>[\w:]+|\@(?![+\-*/<>=~!\@\#%^&|`?]))+(?>[\$\w:]+|\@(?![+\-*/<>=~!\@\#%^&|`?]))*(?:\.(?:\w+|\*)?)*)
 		|
 		(?:\$(?:[A-Za-z_]|[^\x00-\x7F])(?:\w|[^\x00-\x7F])*\$) # text delimiter, its tag can not start with a digit
                 |
