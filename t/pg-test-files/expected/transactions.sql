@@ -692,7 +692,6 @@ BEGIN
     RETURN max(a)
 FROM
     xacttest;
-
 END;
 ' STABLE;
 
@@ -717,7 +716,6 @@ BEGIN
     RETURN max(a)
 FROM
     xacttest;
-
 END;
 ' VOLATILE;
 

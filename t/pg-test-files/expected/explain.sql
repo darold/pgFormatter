@@ -220,7 +220,6 @@ CREATE FUNCTION pg_temp.mysin (float8)
     AS '
 BEGIN
     RETURN sin($1);
-
 END;
 ';
 

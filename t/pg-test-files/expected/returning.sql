@@ -1284,8 +1284,10 @@ BEGIN ATOMIC
                 WHERE
                     foo = n);
 END;
+
 \sf foo_update
 DROP FUNCTION foo_update;
+
 -- Deparsing must print the OLD/NEW aliases of the ModifyTable that owns a
 -- RETURNING list also inside its SubPlans, even when a data-modifying CTE
 -- has set different aliases.
@@ -1293,10 +1295,12 @@ CREATE TABLE returning_e1 (
     k int,
     c int
 );
+
 CREATE TABLE returning_e2 (
     k int,
     c int
 );
+
 EXPLAIN (
     VERBOSE,
     COSTS OFF
@@ -1331,6 +1335,7 @@ RETURNING
             returning_e2
         WHERE
             returning_e2.c = q.c) AS m2;
+
 -- likewise when a SubPlan compares values returned by the CTE
 EXPLAIN (
     VERBOSE,
@@ -1359,26 +1364,32 @@ RETURNING
             x
         WHERE
             x.oc = p.c) AS m;
+
 DROP TABLE returning_e1, returning_e2;
+
 -- Test that the planner does not fold OLD/NEW IS NULL tests to constants
 -- based on NOT NULL constraints, since OLD is NULL for INSERT and NEW is
 -- NULL for DELETE.
 CREATE TEMP TABLE ret_nn (
     a int NOT NULL
 );
+
 -- INSERT has no OLD row, should return true
 INSERT INTO ret_nn
     VALUES (1)
 RETURNING
     old.a IS NULL;
+
 -- DELETE has no NEW row, should return true
 DELETE FROM ret_nn
 WHERE a = 1
 RETURNING
     new.a IS NULL;
+
 -- MERGE: DELETE should have new.a IS NULL, INSERT should have old.a IS NULL
 INSERT INTO ret_nn
     VALUES (2);
+
 MERGE INTO ret_nn
     USING ( VALUES (2), (3)) AS src (a) ON ret_nn.a = src.a
     WHEN MATCHED THEN
@@ -1386,4 +1397,6 @@ MERGE INTO ret_nn
     WHEN NOT MATCHED THEN
         INSERT VALUES (src.a) RETURNING
     merge_action (), old.a IS NULL, new.a IS NULL;
+
 DROP TABLE ret_nn;
+

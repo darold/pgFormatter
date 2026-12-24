@@ -3432,9 +3432,7 @@ CREATE FUNCTION sro_trojan ()
 BEGIN
     PERFORM
         public.unwanted_grant ();
-
-RETURN NULL;
-
+    RETURN NULL;
 END;
 ';
 

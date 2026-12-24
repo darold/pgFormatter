@@ -4,7 +4,6 @@ CREATE PROCEDURE TEST ()
 BEGIN
     SELECT
         "Hello World";
-
 END;
 $$
 -- This is the delimiter that marks the end of the procedure definition.
@@ -30,7 +29,6 @@ BEGIN
         *
     FROM
         TEST;
-
 END;
 //
 DELIMITER ;
@@ -44,7 +42,6 @@ BEGIN
         *
     FROM
         TEST;
-
 END;
 $$
 DELIMITER ;

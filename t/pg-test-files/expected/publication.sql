@@ -2918,167 +2918,213 @@ ORDER BY
     p.pubname,
     c.relname;
 END;
+
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_normal'], 'tbl_normal');
+
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_normal'], 'gpt_test_sch.tbl_sch');
+
 -- no result
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_schema'], 'gpt_test_sch.tbl_sch');
+
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_schema'], 'tbl_normal');
+
 -- no result
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_part_parent'], 'tbl_parent');
+
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_part_parent'], 'tbl_part1');
+
 -- no result
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_part_parent_no_viaroot'], 'tbl_part1');
+
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_part_parent_no_viaroot'], 'tbl_parent');
+
 -- no result
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_part_leaf'], 'tbl_part1');
+
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_part_leaf'], 'tbl_parent');
+
 -- no result
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all'], 'tbl_parent');
+
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all'], 'tbl_part1');
+
 -- no result
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all_no_viaroot'], 'tbl_part1');
+
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all_no_viaroot'], 'tbl_parent');
+
 -- no result
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_part_parent_child'], 'tbl_parent');
+
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_part_parent_child'], 'tbl_part1');
+
 -- no result
 -- test for the EXCEPT clause
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all_except'], 'tbl_normal');
+
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all_except'], 'gpt_test_sch.tbl_sch');
+
 -- no result (excluded)
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all_except'], 'tbl_parent');
+
 -- no result (excluded)
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all_except'], 'tbl_part1');
+
 -- no result
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all_except_no_viaroot'], 'tbl_normal');
+
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all_except_no_viaroot'], 'gpt_test_sch.tbl_sch');
+
 -- no result (excluded)
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all_except_no_viaroot'], 'tbl_parent');
+
 -- no result (excluded)
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all_except_no_viaroot'], 'tbl_part1');
+
 -- no result
 -- two rows with different row filter
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all', 'pub_normal'], 'tbl_normal');
+
 -- one row with 'pub_part_parent'
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_part_parent', 'pub_part_parent_no_viaroot'], 'tbl_parent');
+
 -- no result, tbl_parent is the effective published OID due to pubviaroot
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_part_parent', 'pub_all'], 'tbl_part1');
+
 -- no result, non-existent publication
 SELECT
     *
 FROM
     test_gpt (ARRAY['no_such_pub'], 'tbl_normal');
+
 -- no result, non-table object
 SELECT
     *
 FROM
     test_gpt (ARRAY['pub_all'], 'gpt_test_view');
+
 -- no result, empty publication array
 SELECT
     *
 FROM
     test_gpt (ARRAY[]::text[], 'tbl_normal');
+
 -- no result, OID 0 as target_relid
 SELECT
     *
 FROM
     pg_get_publication_tables (ARRAY['pub_normal'], 0::oid);
+
 -- Clean up
 DROP FUNCTION test_gpt (text[], text);
+
 DROP PUBLICATION pub_all;
+
 DROP PUBLICATION pub_all_no_viaroot;
+
 DROP PUBLICATION pub_all_except;
+
 DROP PUBLICATION pub_all_except_no_viaroot;
+
 DROP PUBLICATION pub_schema;
+
 DROP PUBLICATION pub_normal;
+
 DROP PUBLICATION pub_part_leaf;
+
 DROP PUBLICATION pub_part_parent;
+
 DROP PUBLICATION pub_part_parent_no_viaroot;
+
 DROP PUBLICATION pub_part_parent_child;
+
 DROP VIEW gpt_test_view;
+
 DROP TABLE tbl_normal, tbl_parent, tbl_part1;
+
 DROP SCHEMA gpt_test_sch CASCADE;
+
 -- stage objects for pg_dump tests
 CREATE SCHEMA pubme
     CREATE TABLE t0 (
@@ -3087,18 +3133,27 @@ CREATE SCHEMA pubme
     CREATE TABLE t1 (
         c int
 );
+
 CREATE SCHEMA pubme2
     CREATE TABLE t0 (
         c int,
         d int
 );
+
 SET client_min_messages = 'ERROR';
+
 CREATE PUBLICATION dump_pub_qual_1ct FOR TABLE ONLY pubme.t0 (c, d)
 WHERE (c > 0);
+
 CREATE PUBLICATION dump_pub_qual_2ct FOR TABLE ONLY pubme.t0 (c)
 WHERE (c > 0), TABLE ONLY pubme.t1 (c);
+
 CREATE PUBLICATION dump_pub_nsp_1ct FOR TABLES IN SCHEMA pubme;
+
 CREATE PUBLICATION dump_pub_nsp_2ct FOR TABLES IN SCHEMA pubme, TABLES IN SCHEMA pubme2;
+
 CREATE PUBLICATION dump_pub_all FOR TABLE ONLY pubme.t0, TABLE ONLY pubme.t1
 WHERE (c < 0), TABLES IN SCHEMA pubme, TABLES IN SCHEMA pubme2 WITH (publish_via_partition_root = TRUE);
+
 RESET client_min_messages;
+

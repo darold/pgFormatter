@@ -1198,6 +1198,7 @@ BEGIN ATOMIC
     WHERE
         unique1 < 10;
 END;
+
 CREATE FUNCTION unbounded_syntax_test1b (x int)
     RETURNS TABLE (
         a int,
@@ -1214,15 +1215,18 @@ CREATE FUNCTION unbounded_syntax_test1b (x int)
     WHERE
         unique1 < 10;
 $$;
+
 -- These will apply the argument to the window specification inside the function.
 SELECT
     *
 FROM
     unbounded_syntax_test1a (2);
+
 SELECT
     *
 FROM
     unbounded_syntax_test1b (2);
+
 CREATE FUNCTION unbounded_syntax_test2a (UNBOUNDED int)
     RETURNS TABLE (
         a int,
@@ -1239,6 +1243,7 @@ BEGIN ATOMIC
     WHERE
         unique1 < 10;
 END;
+
 CREATE FUNCTION unbounded_syntax_test2b (UNBOUNDED int)
     RETURNS TABLE (
         a int,
@@ -1255,21 +1260,26 @@ CREATE FUNCTION unbounded_syntax_test2b (UNBOUNDED int)
     WHERE
         unique1 < 10;
 $$;
+
 -- These will not apply the argument but instead treat UNBOUNDED as a keyword.
 SELECT
     *
 FROM
     unbounded_syntax_test2a (2);
+
 SELECT
     *
 FROM
     unbounded_syntax_test2b (2);
+
 DROP FUNCTION unbounded_syntax_test1a, unbounded_syntax_test1b, unbounded_syntax_test2a, unbounded_syntax_test2b;
+
 -- Other tests with token UNBOUNDED in potentially problematic position
 CREATE FUNCTION UNBOUNDED (x int)
     RETURNS int
     LANGUAGE SQL
     IMMUTABLE RETURN x;
+
 SELECT
     sum(unique1) OVER (ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING),
     unique1,
@@ -1278,6 +1288,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (ROWS BETWEEN UNBOUNDED (1) PRECEDING AND UNBOUNDED (1) FOLLOWING),
 unique1,
@@ -1286,6 +1297,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (ROWS BETWEEN unbounded.x PRECEDING AND unbounded.x FOLLOWING),
     unique1,
@@ -1296,38 +1308,46 @@ FROM
         VALUES (1)) AS unbounded (x)
 WHERE
     unique1 < 10;
+
 DROP FUNCTION UNBOUNDED;
+
 -- Check overflow behavior for various integer sizes
 SELECT
     x,
     last_value(x) OVER (ORDER BY x::smallint RANGE BETWEEN CURRENT ROW AND 2147450884 FOLLOWING)
 FROM
     generate_series(32764, 32766) x;
+
 SELECT
     x,
     last_value(x) OVER (ORDER BY x::smallint DESC RANGE BETWEEN CURRENT ROW AND 2147450885 FOLLOWING)
 FROM
     generate_series(-32766, -32764) x;
+
 SELECT
     x,
     last_value(x) OVER (ORDER BY x RANGE BETWEEN CURRENT ROW AND 4 FOLLOWING)
 FROM
     generate_series(2147483644, 2147483646) x;
+
 SELECT
     x,
     last_value(x) OVER (ORDER BY x DESC RANGE BETWEEN CURRENT ROW AND 5 FOLLOWING)
 FROM
     generate_series(-2147483646, -2147483644) x;
+
 SELECT
     x,
     last_value(x) OVER (ORDER BY x RANGE BETWEEN CURRENT ROW AND 4 FOLLOWING)
 FROM
     generate_series(9223372036854775804, 9223372036854775806) x;
+
 SELECT
     x,
     last_value(x) OVER (ORDER BY x DESC RANGE BETWEEN CURRENT ROW AND 5 FOLLOWING)
 FROM
     generate_series(-9223372036854775806, -9223372036854775804) x;
+
 SELECT
     x,
     lead(x, -2147483648) OVER w AS respect_nulls,
@@ -1336,6 +1356,7 @@ FROM (
     VALUES (1),
         (2)) AS t (x)
     WINDOW w AS (ORDER BY x);
+
 SELECT
     x,
     lag(x, -2147483648) OVER w AS respect_nulls,
@@ -1344,6 +1365,7 @@ FROM (
     VALUES (1),
         (2)) AS t (x)
     WINDOW w AS (ORDER BY x);
+
 -- Test in_range for other numeric datatypes
 CREATE temp TABLE numerics (
     id int,
@@ -1351,6 +1373,7 @@ CREATE temp TABLE numerics (
     f_float8 float8,
     f_numeric numeric
 );
+
 INSERT INTO numerics
 VALUES
     (0, '-infinity', '-infinity', '-infinity'),
@@ -1363,6 +1386,7 @@ VALUES
     (7, 100, 100, 100),
     (8, 'infinity', 'infinity', 'infinity'),
     (9, 'NaN', 'NaN', 'NaN');
+
 SELECT
     id,
     f_float4,
@@ -1370,6 +1394,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_float4 RANGE BETWEEN 1 PRECEDING AND 1 FOLLOWING);
+
 SELECT
     id,
     f_float4,
@@ -1377,6 +1402,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_float4 RANGE BETWEEN 1 PRECEDING AND 1.1::float4 FOLLOWING);
+
 SELECT
     id,
     f_float4,
@@ -1384,6 +1410,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_float4 RANGE BETWEEN 'inf' PRECEDING AND 'inf' FOLLOWING);
+
 SELECT
     id,
     f_float4,
@@ -1391,6 +1418,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_float4 RANGE BETWEEN 'inf' PRECEDING AND 'inf' PRECEDING);
+
 SELECT
     id,
     f_float4,
@@ -1398,6 +1426,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_float4 RANGE BETWEEN 'inf' FOLLOWING AND 'inf' FOLLOWING);
+
 SELECT
     id,
     f_float4,
@@ -1405,6 +1434,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_float4 RANGE BETWEEN 1.1 PRECEDING AND 'NaN' FOLLOWING);
+
 -- error, NaN disallowed
 SELECT
     id,
@@ -1413,6 +1443,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_float8 RANGE BETWEEN 1 PRECEDING AND 1 FOLLOWING);
+
 SELECT
     id,
     f_float8,
@@ -1420,6 +1451,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_float8 RANGE BETWEEN 1 PRECEDING AND 1.1::float8 FOLLOWING);
+
 SELECT
     id,
     f_float8,
@@ -1427,6 +1459,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_float8 RANGE BETWEEN 'inf' PRECEDING AND 'inf' FOLLOWING);
+
 SELECT
     id,
     f_float8,
@@ -1434,6 +1467,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_float8 RANGE BETWEEN 'inf' PRECEDING AND 'inf' PRECEDING);
+
 SELECT
     id,
     f_float8,
@@ -1441,6 +1475,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_float8 RANGE BETWEEN 'inf' FOLLOWING AND 'inf' FOLLOWING);
+
 SELECT
     id,
     f_float8,
@@ -1448,6 +1483,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_float8 RANGE BETWEEN 1.1 PRECEDING AND 'NaN' FOLLOWING);
+
 -- error, NaN disallowed
 SELECT
     id,
@@ -1456,6 +1492,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_numeric RANGE BETWEEN 1 PRECEDING AND 1 FOLLOWING);
+
 SELECT
     id,
     f_numeric,
@@ -1463,6 +1500,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_numeric RANGE BETWEEN 1 PRECEDING AND 1.1::numeric FOLLOWING);
+
 SELECT
     id,
     f_numeric,
@@ -1470,6 +1508,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_numeric RANGE BETWEEN 1 PRECEDING AND 1.1::float8 FOLLOWING);
+
 -- currently unsupported
 SELECT
     id,
@@ -1478,6 +1517,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_numeric RANGE BETWEEN 'inf' PRECEDING AND 'inf' FOLLOWING);
+
 SELECT
     id,
     f_numeric,
@@ -1485,6 +1525,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_numeric RANGE BETWEEN 'inf' PRECEDING AND 'inf' PRECEDING);
+
 SELECT
     id,
     f_numeric,
@@ -1492,6 +1533,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_numeric RANGE BETWEEN 'inf' FOLLOWING AND 'inf' FOLLOWING);
+
 SELECT
     id,
     f_numeric,
@@ -1499,6 +1541,7 @@ SELECT
     last_value(id) OVER w
 FROM numerics
 WINDOW w AS (ORDER BY f_numeric RANGE BETWEEN 1.1 PRECEDING AND 'NaN' FOLLOWING);
+
 -- error, NaN disallowed
 -- Test in_range for other datetime datatypes
 CREATE temp TABLE datetimes (
@@ -1509,6 +1552,7 @@ CREATE temp TABLE datetimes (
     f_timestamptz timestamptz,
     f_timestamp timestamp
 );
+
 INSERT INTO datetimes
 VALUES
     (0, '10:00', '10:00 BST', '-infinity', '-infinity', '-infinity'),
@@ -1523,6 +1567,7 @@ VALUES
     (9, '19:00', '19:00 BST', '9 years', '2007-10-19 10:23:54+01', '2007-10-19 10:23:54'),
     (10, '20:00', '20:00 BST', '10 years', '2008-10-19 10:23:54+01', '2008-10-19 10:23:54'),
     (11, '21:00', '21:00 BST', 'infinity', 'infinity', 'infinity');
+
 SELECT
     id,
     f_time,
@@ -1530,6 +1575,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_time RANGE BETWEEN '70 min'::interval PRECEDING AND '2 hours'::interval FOLLOWING);
+
 SELECT
     id,
     f_time,
@@ -1537,6 +1583,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_time DESC RANGE BETWEEN '70 min' PRECEDING AND '2 hours' FOLLOWING);
+
 SELECT
     id,
     f_time,
@@ -1544,6 +1591,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_time DESC RANGE BETWEEN '-70 min' PRECEDING AND '2 hours' FOLLOWING);
+
 -- error, negative offset disallowed
 SELECT
     id,
@@ -1552,6 +1600,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_time RANGE BETWEEN 'infinity'::interval PRECEDING AND 'infinity'::interval FOLLOWING);
+
 SELECT
     id,
     f_time,
@@ -1559,6 +1608,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_time RANGE BETWEEN 'infinity'::interval PRECEDING AND 'infinity'::interval PRECEDING);
+
 SELECT
     id,
     f_time,
@@ -1566,6 +1616,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_time RANGE BETWEEN 'infinity'::interval FOLLOWING AND 'infinity'::interval FOLLOWING);
+
 SELECT
     id,
     f_time,
@@ -1573,6 +1624,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_time RANGE BETWEEN '-infinity'::interval FOLLOWING AND 'infinity'::interval FOLLOWING);
+
 -- error, negative offset disallowed
 SELECT
     id,
@@ -1581,6 +1633,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timetz RANGE BETWEEN '70 min'::interval PRECEDING AND '2 hours'::interval FOLLOWING);
+
 SELECT
     id,
     f_timetz,
@@ -1588,6 +1641,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timetz DESC RANGE BETWEEN '70 min' PRECEDING AND '2 hours' FOLLOWING);
+
 SELECT
     id,
     f_timetz,
@@ -1595,6 +1649,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timetz DESC RANGE BETWEEN '70 min' PRECEDING AND '-2 hours' FOLLOWING);
+
 -- error, negative offset disallowed
 SELECT
     id,
@@ -1603,6 +1658,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timetz RANGE BETWEEN 'infinity'::interval PRECEDING AND 'infinity'::interval FOLLOWING);
+
 SELECT
     id,
     f_timetz,
@@ -1610,6 +1666,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timetz RANGE BETWEEN 'infinity'::interval PRECEDING AND 'infinity'::interval PRECEDING);
+
 SELECT
     id,
     f_timetz,
@@ -1617,6 +1674,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timetz RANGE BETWEEN 'infinity'::interval FOLLOWING AND 'infinity'::interval FOLLOWING);
+
 SELECT
     id,
     f_timetz,
@@ -1624,6 +1682,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timetz RANGE BETWEEN 'infinity'::interval FOLLOWING AND '-infinity'::interval FOLLOWING);
+
 -- error, negative offset disallowed
 SELECT
     id,
@@ -1632,6 +1691,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_interval RANGE BETWEEN '1 year'::interval PRECEDING AND '1 year'::interval FOLLOWING);
+
 SELECT
     id,
     f_interval,
@@ -1639,6 +1699,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_interval DESC RANGE BETWEEN '1 year' PRECEDING AND '1 year' FOLLOWING);
+
 SELECT
     id,
     f_interval,
@@ -1646,6 +1707,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_interval DESC RANGE BETWEEN '-1 year' PRECEDING AND '1 year' FOLLOWING);
+
 -- error, negative offset disallowed
 SELECT
     id,
@@ -1654,6 +1716,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_interval RANGE BETWEEN 'infinity'::interval PRECEDING AND 'infinity'::interval FOLLOWING);
+
 SELECT
     id,
     f_interval,
@@ -1661,6 +1724,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_interval RANGE BETWEEN 'infinity'::interval PRECEDING AND 'infinity'::interval PRECEDING);
+
 SELECT
     id,
     f_interval,
@@ -1668,6 +1732,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_interval RANGE BETWEEN 'infinity'::interval FOLLOWING AND 'infinity'::interval FOLLOWING);
+
 SELECT
     id,
     f_interval,
@@ -1675,6 +1740,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_interval RANGE BETWEEN '-infinity'::interval FOLLOWING AND 'infinity'::interval FOLLOWING);
+
 -- error, negative offset disallowed
 SELECT
     id,
@@ -1683,6 +1749,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamptz RANGE BETWEEN '1 year'::interval PRECEDING AND '1 year'::interval FOLLOWING);
+
 SELECT
     id,
     f_timestamptz,
@@ -1690,6 +1757,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamptz DESC RANGE BETWEEN '1 year' PRECEDING AND '1 year' FOLLOWING);
+
 SELECT
     id,
     f_timestamptz,
@@ -1697,6 +1765,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamptz DESC RANGE BETWEEN '1 year' PRECEDING AND '-1 year' FOLLOWING);
+
 -- error, negative offset disallowed
 SELECT
     id,
@@ -1705,6 +1774,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamptz RANGE BETWEEN 'infinity'::interval PRECEDING AND 'infinity'::interval FOLLOWING);
+
 SELECT
     id,
     f_timestamptz,
@@ -1712,6 +1782,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamptz RANGE BETWEEN 'infinity'::interval PRECEDING AND 'infinity'::interval PRECEDING);
+
 SELECT
     id,
     f_timestamptz,
@@ -1719,6 +1790,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamptz RANGE BETWEEN 'infinity'::interval FOLLOWING AND 'infinity'::interval FOLLOWING);
+
 SELECT
     id,
     f_timestamptz,
@@ -1726,6 +1798,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamptz RANGE BETWEEN '-infinity'::interval FOLLOWING AND 'infinity'::interval FOLLOWING);
+
 -- error, negative offset disallowed
 SELECT
     id,
@@ -1734,6 +1807,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamp RANGE BETWEEN '1 year'::interval PRECEDING AND '1 year'::interval FOLLOWING);
+
 SELECT
     id,
     f_timestamp,
@@ -1741,6 +1815,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamp DESC RANGE BETWEEN '1 year' PRECEDING AND '1 year' FOLLOWING);
+
 SELECT
     id,
     f_timestamp,
@@ -1748,6 +1823,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamp DESC RANGE BETWEEN '-1 year' PRECEDING AND '1 year' FOLLOWING);
+
 -- error, negative offset disallowed
 SELECT
     id,
@@ -1756,6 +1832,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamp RANGE BETWEEN 'infinity'::interval PRECEDING AND 'infinity'::interval FOLLOWING);
+
 SELECT
     id,
     f_timestamp,
@@ -1763,6 +1840,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamp RANGE BETWEEN 'infinity'::interval PRECEDING AND 'infinity'::interval PRECEDING);
+
 SELECT
     id,
     f_timestamp,
@@ -1770,6 +1848,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamp RANGE BETWEEN 'infinity'::interval FOLLOWING AND 'infinity'::interval FOLLOWING);
+
 SELECT
     id,
     f_timestamp,
@@ -1777,6 +1856,7 @@ SELECT
     last_value(id) OVER w
 FROM datetimes
 WINDOW w AS (ORDER BY f_timestamp RANGE BETWEEN '-infinity'::interval FOLLOWING AND 'infinity'::interval FOLLOWING);
+
 -- error, negative offset disallowed
 -- RANGE offset PRECEDING/FOLLOWING error cases
 SELECT
@@ -1785,48 +1865,56 @@ SELECT
     enroll_date
 FROM
     empsalary;
+
 SELECT
     sum(salary) OVER (RANGE BETWEEN '1 year'::interval PRECEDING AND '2 years'::interval FOLLOWING EXCLUDE TIES),
     salary,
     enroll_date
 FROM
     empsalary;
+
 SELECT
     sum(salary) OVER (ORDER BY depname RANGE BETWEEN '1 year'::interval PRECEDING AND '2 years'::interval FOLLOWING EXCLUDE TIES),
     salary,
     enroll_date
 FROM
     empsalary;
+
 SELECT
     max(enroll_date) OVER (ORDER BY enroll_date RANGE BETWEEN 1 PRECEDING AND 2 FOLLOWING EXCLUDE TIES),
     salary,
     enroll_date
 FROM
     empsalary;
+
 SELECT
     max(enroll_date) OVER (ORDER BY salary RANGE BETWEEN -1 PRECEDING AND 2 FOLLOWING EXCLUDE TIES),
     salary,
     enroll_date
 FROM
     empsalary;
+
 SELECT
     max(enroll_date) OVER (ORDER BY salary RANGE BETWEEN 1 PRECEDING AND -2 FOLLOWING EXCLUDE TIES),
     salary,
     enroll_date
 FROM
     empsalary;
+
 SELECT
     max(enroll_date) OVER (ORDER BY salary RANGE BETWEEN '1 year'::interval PRECEDING AND '2 years'::interval FOLLOWING EXCLUDE TIES),
     salary,
     enroll_date
 FROM
     empsalary;
+
 SELECT
     max(enroll_date) OVER (ORDER BY enroll_date RANGE BETWEEN '1 year'::interval PRECEDING AND '-2 years'::interval FOLLOWING EXCLUDE TIES),
     salary,
     enroll_date
 FROM
     empsalary;
+
 -- GROUPS tests
 SELECT
     sum(unique1) OVER (ORDER BY four GROUPS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
@@ -1836,6 +1924,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (ORDER BY four GROUPS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING),
     unique1,
@@ -1844,6 +1933,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (ORDER BY four GROUPS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING),
     unique1,
@@ -1852,6 +1942,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (ORDER BY four GROUPS BETWEEN 1 PRECEDING AND UNBOUNDED FOLLOWING),
     unique1,
@@ -1860,6 +1951,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (ORDER BY four GROUPS BETWEEN 1 FOLLOWING AND UNBOUNDED FOLLOWING),
     unique1,
@@ -1868,6 +1960,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (ORDER BY four GROUPS BETWEEN UNBOUNDED PRECEDING AND 2 FOLLOWING),
     unique1,
@@ -1876,6 +1969,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (ORDER BY four GROUPS BETWEEN 2 PRECEDING AND 1 PRECEDING),
     unique1,
@@ -1884,6 +1978,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (ORDER BY four GROUPS BETWEEN 2 PRECEDING AND 1 FOLLOWING),
     unique1,
@@ -1892,6 +1987,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (ORDER BY four GROUPS BETWEEN 0 PRECEDING AND 0 FOLLOWING),
     unique1,
@@ -1900,6 +1996,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (ORDER BY four GROUPS BETWEEN 2 PRECEDING AND 1 FOLLOWING EXCLUDE CURRENT ROW),
     unique1,
@@ -1908,6 +2005,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (ORDER BY four GROUPS BETWEEN 2 PRECEDING AND 1 FOLLOWING EXCLUDE GROUP),
     unique1,
@@ -1916,6 +2014,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (ORDER BY four GROUPS BETWEEN 2 PRECEDING AND 1 FOLLOWING EXCLUDE TIES),
     unique1,
@@ -1924,6 +2023,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (PARTITION BY ten ORDER BY four GROUPS BETWEEN 0 PRECEDING AND 0 FOLLOWING),
     unique1,
@@ -1933,6 +2033,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (PARTITION BY ten ORDER BY four GROUPS BETWEEN 0 PRECEDING AND 0 FOLLOWING EXCLUDE CURRENT ROW),
     unique1,
@@ -1942,6 +2043,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (PARTITION BY ten ORDER BY four GROUPS BETWEEN 0 PRECEDING AND 0 FOLLOWING EXCLUDE GROUP),
     unique1,
@@ -1951,6 +2053,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     sum(unique1) OVER (PARTITION BY ten ORDER BY four GROUPS BETWEEN 0 PRECEDING AND 0 FOLLOWING EXCLUDE TIES),
     unique1,
@@ -1960,6 +2063,7 @@ FROM
     tenk1
 WHERE
     unique1 < 10;
+
 SELECT
     first_value(salary) OVER (ORDER BY enroll_date GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING),
     lead(salary) OVER (ORDER BY enroll_date GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING),
@@ -1968,6 +2072,7 @@ SELECT
     enroll_date
 FROM
     empsalary;
+
 SELECT
     last_value(salary) OVER (ORDER BY enroll_date GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING),
     lag(salary) OVER (ORDER BY enroll_date GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING),
@@ -1975,6 +2080,7 @@ SELECT
     enroll_date
 FROM
     empsalary;
+
 SELECT
     first_value(salary) OVER (ORDER BY enroll_date GROUPS BETWEEN 1 FOLLOWING AND 3 FOLLOWING EXCLUDE CURRENT ROW),
     lead(salary) OVER (ORDER BY enroll_date GROUPS BETWEEN 1 FOLLOWING AND 3 FOLLOWING EXCLUDE TIES),
@@ -1983,6 +2089,7 @@ SELECT
     enroll_date
 FROM
     empsalary;
+
 SELECT
     last_value(salary) OVER (ORDER BY enroll_date GROUPS BETWEEN 1 FOLLOWING AND 3 FOLLOWING EXCLUDE GROUP),
     lag(salary) OVER (ORDER BY enroll_date GROUPS BETWEEN 1 FOLLOWING AND 3 FOLLOWING EXCLUDE GROUP),
@@ -1990,6 +2097,7 @@ SELECT
     enroll_date
 FROM
     empsalary;
+
 -- Show differences in offset interpretation between ROWS, RANGE, and GROUPS
 WITH cte (
     x
@@ -2005,6 +2113,7 @@ SELECT
     FROM
         cte
 WINDOW w AS (ORDER BY x ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING);
+
 WITH cte (
     x
 ) AS (
@@ -2019,6 +2128,7 @@ SELECT
     FROM
         cte
 WINDOW w AS (ORDER BY x RANGE BETWEEN 1 PRECEDING AND 1 FOLLOWING);
+
 WITH cte (
     x
 ) AS (
@@ -2033,6 +2143,7 @@ SELECT
     FROM
         cte
 WINDOW w AS (ORDER BY x GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING);
+
 WITH cte (
     x
 ) AS (
@@ -2056,6 +2167,7 @@ SELECT
     FROM
         cte
 WINDOW w AS (ORDER BY x ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING);
+
 WITH cte (
     x
 ) AS (
@@ -2079,6 +2191,7 @@ SELECT
     FROM
         cte
 WINDOW w AS (ORDER BY x RANGE BETWEEN 1 PRECEDING AND 1 FOLLOWING);
+
 WITH cte (
     x
 ) AS (
@@ -2102,6 +2215,7 @@ SELECT
     FROM
         cte
 WINDOW w AS (ORDER BY x GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING);
+
 -- with UNION
 SELECT
     count(*) OVER (PARTITION BY four)
@@ -2116,16 +2230,19 @@ FROM (
     FROM
         tenk2) s
 LIMIT 0;
+
 -- check some degenerate cases
 CREATE temp TABLE t1 (
     f1 int,
     f2 int8
 );
+
 INSERT INTO t1
 VALUES
     (1, 1),
     (1, 2),
     (2, 2);
+
 SELECT
     f1,
     sum(f1) OVER (PARTITION BY f1 RANGE BETWEEN 1 PRECEDING AND 1 FOLLOWING)
@@ -2133,6 +2250,7 @@ FROM
     t1
 WHERE
     f1 = f2;
+
 -- error, must have order by
 EXPLAIN (
     COSTS OFF
@@ -2144,6 +2262,7 @@ FROM
     t1
 WHERE
     f1 = f2;
+
 SELECT
     f1,
     sum(f1) OVER (PARTITION BY f1 ORDER BY f2 RANGE BETWEEN 1 PRECEDING AND 1 FOLLOWING)
@@ -2151,6 +2270,7 @@ FROM
     t1
 WHERE
     f1 = f2;
+
 SELECT
     f1,
     sum(f1) OVER (PARTITION BY f1, f1 ORDER BY f2 RANGE BETWEEN 2 PRECEDING AND 1 PRECEDING)
@@ -2158,6 +2278,7 @@ FROM
     t1
 WHERE
     f1 = f2;
+
 SELECT
     f1,
     sum(f1) OVER (PARTITION BY f1, f2 ORDER BY f2 RANGE BETWEEN 1 FOLLOWING AND 2 FOLLOWING)
@@ -2165,6 +2286,7 @@ FROM
     t1
 WHERE
     f1 = f2;
+
 SELECT
     f1,
     sum(f1) OVER (PARTITION BY f1 GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING)
@@ -2172,6 +2294,7 @@ FROM
     t1
 WHERE
     f1 = f2;
+
 -- error, must have order by
 EXPLAIN (
     COSTS OFF
@@ -2183,6 +2306,7 @@ FROM
     t1
 WHERE
     f1 = f2;
+
 SELECT
     f1,
     sum(f1) OVER (PARTITION BY f1 ORDER BY f2 GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING)
@@ -2190,6 +2314,7 @@ FROM
     t1
 WHERE
     f1 = f2;
+
 SELECT
     f1,
     sum(f1) OVER (PARTITION BY f1, f1 ORDER BY f2 GROUPS BETWEEN 2 PRECEDING AND 1 PRECEDING)
@@ -2197,6 +2322,7 @@ FROM
     t1
 WHERE
     f1 = f2;
+
 SELECT
     f1,
     sum(f1) OVER (PARTITION BY f1, f2 ORDER BY f2 GROUPS BETWEEN 1 FOLLOWING AND 2 FOLLOWING)
@@ -2204,12 +2330,15 @@ FROM
     t1
 WHERE
     f1 = f2;
+
 -- ordering by a non-integer constant is allowed
 SELECT
     rank() OVER (ORDER BY length('abc'));
+
 -- can't order by another window function
 SELECT
     rank() OVER (ORDER BY rank() OVER (ORDER BY random()));
+
 -- some other errors
 SELECT
     *
@@ -2217,11 +2346,13 @@ FROM
     empsalary
 WHERE
     row_number() OVER (ORDER BY salary) < 10;
+
 SELECT
     *
 FROM
     empsalary
     INNER JOIN tenk1 ON row_number() OVER (ORDER BY salary) < 10;
+
 SELECT
     rank() OVER (ORDER BY 1),
     count(*)
@@ -2229,15 +2360,19 @@ FROM
     empsalary
 GROUP BY
     1;
+
 SELECT
     *
 FROM
     rank() OVER (ORDER BY random());
+
 DELETE FROM empsalary
 WHERE (rank() OVER (ORDER BY random())) > 10;
+
 DELETE FROM empsalary
 RETURNING
     rank() OVER (ORDER BY random());
+
 SELECT
     count(*) OVER w
 FROM tenk1
@@ -2245,30 +2380,36 @@ WINDOW w AS (ORDER BY unique1),
 w AS (
 ORDER BY
     unique1);
+
 SELECT
     rank() OVER (PARTITION BY four, ORDER BY ten)
 FROM
     tenk1;
+
 SELECT
     count() OVER ()
 FROM
     tenk1;
+
 SELECT
     generate_series(1, 100) OVER ()
 FROM
     empsalary;
+
 SELECT
     ntile(0) OVER (ORDER BY ten),
     ten,
     four
 FROM
     tenk1;
+
 SELECT
     nth_value(four, 0) OVER (ORDER BY ten),
     ten,
     four
 FROM
     tenk1;
+
 -- filter
 SELECT
     sum(salary),
@@ -2279,6 +2420,7 @@ FROM
     empsalary
 GROUP BY
     depname;
+
 --
 -- Test SupportRequestOptimizeWindowClause's ability to de-duplicate
 -- WindowClauses
@@ -2299,6 +2441,7 @@ SELECT
     cume_dist() OVER (PARTITION BY depname ORDER BY enroll_date RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) cd
 FROM
     empsalary;
+
 -- Ensure WindowFuncs which cannot support their WindowClause's frameOptions
 -- being changed are untouched
 EXPLAIN (
@@ -2313,6 +2456,7 @@ SELECT
     count(*) OVER (PARTITION BY depname ORDER BY enroll_date RANGE BETWEEN CURRENT ROW AND CURRENT ROW) cnt
 FROM
     empsalary;
+
 -- Ensure the above query gives us the expected results
 SELECT
     empno,
@@ -2322,6 +2466,7 @@ SELECT
     count(*) OVER (PARTITION BY depname ORDER BY enroll_date RANGE BETWEEN CURRENT ROW AND CURRENT ROW) cnt
 FROM
     empsalary;
+
 -- Test pushdown of quals into a subquery containing window functions
 -- pushdown is safe because all PARTITION BY clauses include depname:
 EXPLAIN (
@@ -2337,6 +2482,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     depname = 'sales';
+
 -- pushdown is unsafe because there's a PARTITION BY clause without depname:
 EXPLAIN (
     COSTS OFF
@@ -2351,6 +2497,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     depname = 'sales';
+
 -- Test window function run conditions are properly pushed down into the
 -- WindowAgg
 EXPLAIN (
@@ -2365,6 +2512,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     rn < 3;
+
 -- The following 3 statements should result the same result.
 SELECT
     *
@@ -2375,6 +2523,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     rn < 3;
+
 SELECT
     *
 FROM (
@@ -2384,6 +2533,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     3 > rn;
+
 SELECT
     *
 FROM (
@@ -2393,6 +2543,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     2 >= rn;
+
 -- Ensure r <= 3 is pushed down into the run condition of the window agg
 EXPLAIN (
     COSTS OFF
@@ -2407,6 +2558,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     r <= 3;
+
 SELECT
     *
 FROM (
@@ -2417,6 +2569,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     r <= 3;
+
 -- Ensure dr = 1 is converted to dr <= 1 to get all rows leading up to dr = 1
 EXPLAIN (
     COSTS OFF
@@ -2431,6 +2584,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     dr = 1;
+
 SELECT
     *
 FROM (
@@ -2441,6 +2595,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     dr = 1;
+
 -- Check COUNT() and COUNT(*)
 EXPLAIN (
     COSTS OFF
@@ -2455,6 +2610,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 SELECT
     *
 FROM (
@@ -2465,6 +2621,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 EXPLAIN (
     COSTS OFF
 )
@@ -2478,6 +2635,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 SELECT
     *
 FROM (
@@ -2488,6 +2646,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 EXPLAIN (
     COSTS OFF
 )
@@ -2501,6 +2660,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c >= 3;
+
 EXPLAIN (
     COSTS OFF
 )
@@ -2514,6 +2674,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     11 <= c;
+
 EXPLAIN (
     COSTS OFF
 )
@@ -2528,6 +2689,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     dr = 1;
+
 -- Ensure we get a run condition when there's a PARTITION BY clause
 EXPLAIN (
     COSTS OFF
@@ -2542,6 +2704,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     rn < 3;
+
 -- and ensure we get the correct results from the above plan
 SELECT
     *
@@ -2553,6 +2716,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     rn < 3;
+
 -- ensure that "unused" subquery columns are not removed when the column only
 -- exists in the run condition
 EXPLAIN (
@@ -2569,6 +2733,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     rn < 3;
+
 -- likewise with count(empno) instead of row_number()
 EXPLAIN (
     COSTS OFF
@@ -2584,6 +2749,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 -- and again, check the results are what we expect.
 SELECT
     *
@@ -2596,6 +2762,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 -- Ensure we get the correct run condition when the window function is both
 -- monotonically increasing and decreasing in RANGE mode without an ORDER BY
 EXPLAIN (
@@ -2612,6 +2779,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c = 1;
+
 -- As above, but check we detect it's monotonically increasing
 EXPLAIN (
     COSTS OFF
@@ -2627,6 +2795,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 -- Ensure that ROWS mode without an ORDER BY doesn't think it's monotonically
 -- decreasing, i.e. don't push down the run condition.
 EXPLAIN (
@@ -2643,6 +2812,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c > 1;
+
 -- Try another case with a WindowFunc with a byref return type
 SELECT
     *
@@ -2654,6 +2824,7 @@ FROM (
         empsalary) emp
 WHERE
     rn < 1;
+
 -- Some more complex cases with multiple window clauses
 EXPLAIN (
     COSTS OFF
@@ -2673,6 +2844,7 @@ WHERE
     rn <= 1
     AND c1 <= 3
     AND nt < 2;
+
 -- Ensure we correctly filter out all of the run conditions from each window
 SELECT
     *
@@ -2689,6 +2861,7 @@ WHERE
     rn <= 1
     AND c1 <= 3
     AND nt < 2;
+
 -- Ensure we remove references to reduced outer joins as nulling rels in run
 -- conditions
 EXPLAIN (
@@ -2706,6 +2879,7 @@ FROM (
         e1.empno = e2.empno) s
 WHERE
     s.c = 1;
+
 -- Ensure the run condition optimization is used in cases where the WindowFunc
 -- has a Var from another query level
 EXPLAIN (
@@ -2723,6 +2897,7 @@ FROM (
                     1) AS x) AS s1) s
 WHERE
     s.c = 1;
+
 -- Tests to ensure we don't push down the run condition when it's not valid to
 -- do so.
 -- Ensure we don't push down when the frame options show that the window
@@ -2740,6 +2915,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 -- Ensure we don't push down when the window function's monotonic properties
 -- don't match that of the clauses.
 EXPLAIN (
@@ -2755,6 +2931,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     3 <= c;
+
 -- Ensure we don't use a run condition when there's a volatile function in the
 -- WindowFunc
 EXPLAIN (
@@ -2770,6 +2947,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c = 1;
+
 -- Ensure we don't use a run condition when the WindowFunc contains subplans
 EXPLAIN (
     COSTS OFF
@@ -2786,6 +2964,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c = 1;
+
 --
 -- Ensure we get the correct behavior for run condition pushdown when the
 -- frame option has an EXCLUDE clause
@@ -2806,6 +2985,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 -- Ensure pushdown occurs for GROUPS BETWEEN UNBOUNDED PRECEDING with EXCLUDE
 -- CURRENT ROW with COUNT(*)
 EXPLAIN (
@@ -2822,6 +3002,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 -- Ensure pushdown occurs for RANGE BETWEEN UNBOUNDED PRECEDING with EXCLUDE
 -- CURRENT ROW with COUNT(*)
 EXPLAIN (
@@ -2838,6 +3019,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 -- Ensure we don't get pushdown when a FILTER clause is present
 EXPLAIN (
     COSTS OFF
@@ -2853,6 +3035,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 -- Ensure we don't get pushdown with COUNT(ANY)
 EXPLAIN (
     COSTS OFF
@@ -2868,6 +3051,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 -- Ensure we don't get pushdown with EXCLUDE GROUP
 EXPLAIN (
     COSTS OFF
@@ -2883,6 +3067,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 -- Ensure we don't get pushdown with EXCLUDE TIES
 EXPLAIN (
     COSTS OFF
@@ -2898,6 +3083,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 -- Ensure we don't get pushdown with GROUPS mode and EXCLUDE GROUP
 EXPLAIN (
     COSTS OFF
@@ -2913,6 +3099,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 -- Ensure we don't get pushdown with GROUPS mode and EXCLUDE TIES
 EXPLAIN (
     COSTS OFF
@@ -2928,6 +3115,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     c <= 3;
+
 -- Test Sort node collapsing
 EXPLAIN (
     COSTS OFF
@@ -2942,6 +3130,7 @@ FROM (
     FROM empsalary) emp
 WHERE
     depname = 'sales';
+
 -- Ensure that the evaluation order of the WindowAggs results in the WindowAgg
 -- with the same sort order that's required by the ORDER BY is evaluated last.
 EXPLAIN (
@@ -2958,6 +3147,7 @@ FROM
 ORDER BY
     depname,
     empno;
+
 -- As above, but with an adjusted ORDER BY to ensure the above plan didn't
 -- perform only 2 sorts by accident.
 EXPLAIN (
@@ -2974,7 +3164,9 @@ FROM
 ORDER BY
     depname,
     enroll_date;
+
 SET enable_hashagg TO OFF;
+
 -- Ensure we don't get a sort for both DISTINCT and ORDER BY.  We expect the
 -- sort for the DISTINCT to provide presorted input for the ORDER BY.
 EXPLAIN (
@@ -2990,6 +3182,7 @@ FROM
 ORDER BY
     depname,
     enroll_date;
+
 -- As above but adjust the ORDER BY clause to help ensure the plan with the
 -- minimum amount of sorting wasn't a fluke.
 EXPLAIN (
@@ -3005,7 +3198,9 @@ FROM
 ORDER BY
     depname,
     empno;
+
 RESET enable_hashagg;
+
 -- Test Sort node reordering
 EXPLAIN (
     COSTS OFF
@@ -3015,6 +3210,7 @@ SELECT
     lag(1) OVER (PARTITION BY depname ORDER BY salary, enroll_date, empno)
 FROM
     empsalary;
+
 -- Test incremental sorting
 EXPLAIN (
     COSTS OFF
@@ -3034,6 +3230,7 @@ FROM (
 WHERE
     first_emp = 1
     OR last_emp = 1;
+
 SELECT
     *
 FROM (
@@ -3049,8 +3246,11 @@ FROM (
 WHERE
     first_emp = 1
     OR last_emp = 1;
+
 CREATE INDEX empsalary_salary_empno_idx ON empsalary (salary, empno);
+
 SET enable_seqscan = 0;
+
 -- Ensure no sorting is done and that the IndexScan maintains all pathkeys
 -- useful for the final sort order.
 EXPLAIN (
@@ -3065,15 +3265,19 @@ FROM
 ORDER BY
     salary,
     empno;
+
 RESET enable_seqscan;
+
 -- cleanup
 DROP TABLE empsalary;
+
 -- test user-defined window function with named args and default args
 CREATE FUNCTION nth_value_def (val anyelement, n integer = 1)
     RETURNS anyelement
     LANGUAGE internal
 WINDOW IMMUTABLE STRICT
 AS 'window_nth_value';
+
 SELECT
     nth_value_def (n := 2, val := ten) OVER (PARTITION BY four),
     ten,
@@ -3088,6 +3292,7 @@ FROM (
     ORDER BY
         four,
         ten) s;
+
 SELECT
     nth_value_def (ten) OVER (PARTITION BY four),
     ten,
@@ -3102,6 +3307,7 @@ FROM (
     ORDER BY
         four,
         ten) s;
+
 --
 -- Test the basic moving-aggregate machinery
 --
@@ -3115,6 +3321,7 @@ CREATE FUNCTION logging_sfunc_nonstrict (text, anyelement)
 $$
 LANGUAGE SQL
 IMMUTABLE;
+
 CREATE FUNCTION logging_msfunc_nonstrict (text, anyelement)
     RETURNS text
     AS $$
@@ -3123,6 +3330,7 @@ CREATE FUNCTION logging_msfunc_nonstrict (text, anyelement)
 $$
 LANGUAGE SQL
 IMMUTABLE;
+
 CREATE FUNCTION logging_minvfunc_nonstrict (text, anyelement)
     RETURNS text
     AS $$
@@ -3131,6 +3339,7 @@ CREATE FUNCTION logging_minvfunc_nonstrict (text, anyelement)
 $$
 LANGUAGE SQL
 IMMUTABLE;
+
 CREATE AGGREGATE logging_agg_nonstrict (anyelement) (
     STYPE = text,
     SFUNC = logging_sfunc_nonstrict,
@@ -3138,6 +3347,7 @@ CREATE AGGREGATE logging_agg_nonstrict (anyelement) (
     MSFUNC = logging_msfunc_nonstrict,
     MINVFUNC = logging_minvfunc_nonstrict
 );
+
 CREATE AGGREGATE logging_agg_nonstrict_initcond (anyelement) (
     STYPE = text,
     SFUNC = logging_sfunc_nonstrict,
@@ -3147,6 +3357,7 @@ CREATE AGGREGATE logging_agg_nonstrict_initcond (anyelement) (
     INITCOND = 'I',
     MINITCOND = 'MI'
 );
+
 CREATE FUNCTION logging_sfunc_strict (text, anyelement)
     RETURNS text
     AS $$
@@ -3155,6 +3366,7 @@ CREATE FUNCTION logging_sfunc_strict (text, anyelement)
 $$
 LANGUAGE SQL
 STRICT IMMUTABLE;
+
 CREATE FUNCTION logging_msfunc_strict (text, anyelement)
     RETURNS text
     AS $$
@@ -3163,6 +3375,7 @@ CREATE FUNCTION logging_msfunc_strict (text, anyelement)
 $$
 LANGUAGE SQL
 STRICT IMMUTABLE;
+
 CREATE FUNCTION logging_minvfunc_strict (text, anyelement)
     RETURNS text
     AS $$
@@ -3171,6 +3384,7 @@ CREATE FUNCTION logging_minvfunc_strict (text, anyelement)
 $$
 LANGUAGE SQL
 STRICT IMMUTABLE;
+
 CREATE AGGREGATE logging_agg_strict (text) (
     STYPE = text,
     SFUNC = logging_sfunc_strict,
@@ -3178,6 +3392,7 @@ CREATE AGGREGATE logging_agg_strict (text) (
     MSFUNC = logging_msfunc_strict,
     MINVFUNC = logging_minvfunc_strict
 );
+
 CREATE AGGREGATE logging_agg_strict_initcond (anyelement) (
     STYPE = text,
     SFUNC = logging_sfunc_strict,
@@ -3187,6 +3402,7 @@ CREATE AGGREGATE logging_agg_strict_initcond (anyelement) (
     INITCOND = 'I',
     MINITCOND = 'MI'
 );
+
 -- test strict and non-strict cases
 SELECT
     p::text || ',' || i::text || ':' || COALESCE(v::text, 'NULL') AS row,
@@ -3208,6 +3424,7 @@ FROM (
 ORDER BY
     p,
     i;
+
 -- and again, but with filter
 SELECT
     p::text || ',' || i::text || ':' || CASE WHEN f THEN
@@ -3233,6 +3450,7 @@ FROM (
 ORDER BY
     p,
     i;
+
 -- test that volatile arguments disable moving-aggregate mode
 SELECT
     i::text || ':' || COALESCE(v::text, 'NULL') AS row,
@@ -3249,6 +3467,7 @@ FROM (
     WINDOW wnd AS (ORDER BY i ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)
 ORDER BY
     i;
+
 SELECT
     i::text || ':' || COALESCE(v::text, 'NULL') AS row,
     logging_agg_strict (v::text) FILTER (WHERE TRUE) OVER wnd AS inverse,
@@ -3260,6 +3479,7 @@ FROM (
     WINDOW wnd AS (ORDER BY i ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)
 ORDER BY
     i;
+
 -- test that non-overlapping windows don't use inverse transitions
 SELECT
     logging_agg_strict (v::text) OVER wnd
@@ -3270,6 +3490,7 @@ FROM (
     WINDOW wnd AS (ORDER BY i ROWS BETWEEN CURRENT ROW AND CURRENT ROW)
 ORDER BY
     i;
+
 -- test that returning NULL from the inverse transition functions
 -- restarts the aggregation from scratch. The second aggregate is supposed
 -- to test cases where only some aggregates restart, the third one checks
@@ -3286,6 +3507,7 @@ CREATE FUNCTION sum_int_randrestart_minvfunc (int4, int4)
 $$
 LANGUAGE SQL
 STRICT;
+
 CREATE AGGREGATE sum_int_randomrestart (int4) (
     STYPE = int4,
     SFUNC = int4pl,
@@ -3293,6 +3515,7 @@ CREATE AGGREGATE sum_int_randomrestart (int4) (
     MSFUNC = int4pl,
     MINVFUNC = sum_int_randrestart_minvfunc
 );
+
 WITH vs AS (
     SELECT
         i,
@@ -3315,6 +3538,7 @@ FROM
     vs
     JOIN sum_following ON sum_following.i = vs.i
 WINDOW fwd AS (ORDER BY vs.i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING);
+
 --
 -- Test various built-in aggregates that have moving-aggregate support
 --
@@ -3327,6 +3551,7 @@ FROM (
         (2, 2),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     i,
     AVG(v::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
@@ -3335,6 +3560,7 @@ FROM (
         (2, 2),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     i,
     AVG(v::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
@@ -3343,6 +3569,7 @@ FROM (
         (2, 2),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     i,
     AVG(v::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
@@ -3351,6 +3578,7 @@ FROM (
         (2, 2.5),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     i,
     AVG(v::interval) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
@@ -3359,6 +3587,7 @@ FROM (
         (2, '2 sec'),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 -- moving aggregates over infinite intervals
 SELECT
     x,
@@ -3377,6 +3606,7 @@ FROM (
         ('7 days'::interval),
         (NULL::interval),
         ('-infinity'::interval)) v (x);
+
 --should fail.
 SELECT
     x,
@@ -3387,6 +3617,7 @@ FROM (
         ('infinity'::timestamptz - now()),
         ('6 days'::interval),
         ('-infinity'::interval)) v (x);
+
 --should fail.
 SELECT
     x,
@@ -3397,6 +3628,7 @@ FROM (
         ('infinity'::timestamptz - now()),
         ('6 days'::interval),
         ('-infinity'::interval)) v (x);
+
 SELECT
     i,
     SUM(v::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
@@ -3405,6 +3637,7 @@ FROM (
         (2, 2),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     i,
     SUM(v::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
@@ -3413,6 +3646,7 @@ FROM (
         (2, 2),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     i,
     SUM(v::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
@@ -3421,6 +3655,7 @@ FROM (
         (2, 2),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     i,
     SUM(v::money) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
@@ -3429,6 +3664,7 @@ FROM (
         (2, '2.20'),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     i,
     SUM(v::interval) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
@@ -3437,6 +3673,7 @@ FROM (
         (2, '2 sec'),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     i,
     SUM(v::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
@@ -3445,12 +3682,14 @@ FROM (
         (2, 2.2),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     SUM(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
     VALUES (1, 1.01),
         (2, 2),
         (3, 3)) v (i, n);
+
 SELECT
     i,
     COUNT(v) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
@@ -3459,6 +3698,7 @@ FROM (
         (2, 2),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     i,
     COUNT(*) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
@@ -3467,6 +3707,7 @@ FROM (
         (2, 2),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     VAR_POP(n::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3475,6 +3716,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     VAR_POP(n::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3483,6 +3725,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     VAR_POP(n::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3491,6 +3734,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     VAR_POP(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3499,6 +3743,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     VAR_SAMP(n::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3507,6 +3752,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     VAR_SAMP(n::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3515,6 +3761,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     VAR_SAMP(n::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3523,6 +3770,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     VAR_SAMP(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3531,6 +3779,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     VARIANCE(n::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3539,6 +3788,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     VARIANCE(n::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3547,6 +3797,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     VARIANCE(n::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3555,6 +3806,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     VARIANCE(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3563,6 +3815,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     STDDEV_POP(n::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3572,6 +3825,7 @@ FROM (
         (4, 170),
         (5, 430),
         (6, 300)) r (i, n);
+
 SELECT
     STDDEV_POP(n::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3581,6 +3835,7 @@ FROM (
         (4, 170),
         (5, 430),
         (6, 300)) r (i, n);
+
 SELECT
     STDDEV_POP(n::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3590,6 +3845,7 @@ FROM (
         (4, 170),
         (5, 430),
         (6, 300)) r (i, n);
+
 SELECT
     STDDEV_POP(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3599,6 +3855,7 @@ FROM (
         (4, 170),
         (5, 430),
         (6, 300)) r (i, n);
+
 SELECT
     STDDEV_SAMP(n::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3608,6 +3865,7 @@ FROM (
         (4, 170),
         (5, 430),
         (6, 300)) r (i, n);
+
 SELECT
     STDDEV_SAMP(n::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3617,6 +3875,7 @@ FROM (
         (4, 170),
         (5, 430),
         (6, 300)) r (i, n);
+
 SELECT
     STDDEV_SAMP(n::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3626,6 +3885,7 @@ FROM (
         (4, 170),
         (5, 430),
         (6, 300)) r (i, n);
+
 SELECT
     STDDEV_SAMP(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3635,6 +3895,7 @@ FROM (
         (4, 170),
         (5, 430),
         (6, 300)) r (i, n);
+
 SELECT
     STDDEV(n::bigint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3644,6 +3905,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     STDDEV(n::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3653,6 +3915,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     STDDEV(n::smallint) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3662,6 +3925,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 SELECT
     STDDEV(n::numeric) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING)
 FROM (
@@ -3671,6 +3935,7 @@ FROM (
         (3, 170),
         (4, 430),
         (5, 300)) r (i, n);
+
 -- test that inverse transition functions work with various frame options
 SELECT
     i,
@@ -3680,6 +3945,7 @@ FROM (
         (2, 2),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     i,
     SUM(v::int) OVER (ORDER BY i ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING)
@@ -3688,6 +3954,7 @@ FROM (
         (2, 2),
         (3, NULL),
         (4, NULL)) t (i, v);
+
 SELECT
     i,
     SUM(v::int) OVER (ORDER BY i ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING)
@@ -3696,6 +3963,7 @@ FROM (
         (2, 2),
         (3, 3),
         (4, 4)) t (i, v);
+
 -- ensure aggregate over numeric properly recovers from NaN values
 SELECT
     a,
@@ -3707,6 +3975,7 @@ FROM (
         (3, 'NaN'),
         (4, 3),
         (5, 4)) t (a, b);
+
 -- It might be tempting for someone to add an inverse trans function for
 -- float and double precision. This should not be done as it can give incorrect
 -- results. This test should fail if anyone ever does this without thinking too
@@ -3716,6 +3985,7 @@ SELECT
 FROM (
     VALUES (1, 1e20),
         (2, 1)) n (i, n);
+
 SELECT
     i,
     b,
@@ -3728,6 +3998,7 @@ FROM (
 (4, FALSE),
 (5, TRUE)) v (i, b)
     WINDOW w AS (ORDER BY i ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING);
+
 --
 -- Test WindowAgg costing takes into account the number of rows that need to
 -- be fetched before the first row can be output.
@@ -3743,6 +4014,7 @@ FROM
     tenk1 t1
     INNER JOIN tenk1 t2 ON t1.unique1 = t2.tenthous
 LIMIT 1;
+
 -- Ensure we get a cheap total plan.  Lack of ORDER BY in the WindowClause
 -- means that all rows must be read from the join, so a cheap startup plan
 -- isn't a good choice.
@@ -3757,6 +4029,7 @@ FROM
 WHERE
     t2.two = 1
 LIMIT 1;
+
 -- Ensure we get a cheap total plan.  This time use UNBOUNDED FOLLOWING, which
 -- needs to read all join rows to output the first WindowAgg row.
 EXPLAIN (
@@ -3768,6 +4041,7 @@ FROM
     tenk1 t1
     INNER JOIN tenk1 t2 ON t1.unique1 = t2.tenthous
 LIMIT 1;
+
 -- Ensure we get a cheap total plan.  This time use 10000 FOLLOWING so we need
 -- to read all join rows.
 EXPLAIN (
@@ -3779,6 +4053,7 @@ FROM
     tenk1 t1
     INNER JOIN tenk1 t2 ON t1.unique1 = t2.tenthous
 LIMIT 1;
+
 -- Tests for problems with failure to walk or mutate expressions
 -- within window frame clauses.
 -- test walker (fails with collation error if expressions are not walked)
@@ -3787,6 +4062,7 @@ SELECT
 FROM generate_series(1, 5) i
 WINDOW w AS (ORDER BY i ROWS BETWEEN (('foo' < 'foobar')::integer)
     PRECEDING AND CURRENT ROW);
+
 -- test mutator (fails when inlined if expressions are not mutated)
 CREATE FUNCTION pg_temp.f (group_size bigint)
     RETURNS SETOF integer[]
@@ -3798,6 +4074,7 @@ WINDOW w AS (ORDER BY s ROWS BETWEEN CURRENT ROW AND GROUP_SIZE FOLLOWING)
 $$
 LANGUAGE SQL
 STABLE;
+
 EXPLAIN (
     COSTS OFF
 )
@@ -3805,16 +4082,19 @@ SELECT
     *
 FROM
     pg_temp.f (2);
+
 SELECT
     *
 FROM
     pg_temp.f (2);
+
 -- IGNORE NULLS tests
 CREATE TEMPORARY TABLE planets (
     name text,
     distance text,
     orbit integer
 );
+
 INSERT INTO planets
 VALUES
     ('mercury', 'close', 88),
@@ -3827,6 +4107,7 @@ VALUES
     ('neptune', 'far', 60182),
     ('pluto', 'far', 90560),
     ('xyzzy', 'far', NULL);
+
 -- test ruleutils
 CREATE VIEW planets_view AS
 SELECT
@@ -3838,8 +4119,10 @@ lag(orbit) IGNORE NULLS OVER w AS lag_ignore
 FROM
     planets
 WINDOW w AS (ORDER BY name);
+
 SELECT
     pg_get_viewdef('planets_view');
+
 -- lag
 SELECT
     name,
@@ -3850,6 +4133,7 @@ lag(orbit) IGNORE NULLS OVER w AS lag_ignore
 FROM
     planets
 WINDOW w AS (ORDER BY name);
+
 -- lead
 SELECT
     name,
@@ -3860,6 +4144,7 @@ lead(orbit) IGNORE NULLS OVER w AS lead_ignore
 FROM
     planets
 WINDOW w AS (ORDER BY name);
+
 -- first_value
 SELECT
     name,
@@ -3873,6 +4158,7 @@ WINDOW w1 AS (ORDER BY name ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLO
 w2 AS (
 ORDER BY
     name ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING);
+
 -- nth_value
 SELECT
     name,
@@ -3886,6 +4172,7 @@ WINDOW w1 AS (ORDER BY name ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLO
 w2 AS (
 ORDER BY
     name ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING);
+
 -- last_value
 SELECT
     name,
@@ -3899,6 +4186,7 @@ WINDOW w1 AS (ORDER BY name ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLO
 w2 AS (
 ORDER BY
     name ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING);
+
 -- exclude current row
 SELECT
     name,
@@ -3911,122 +4199,147 @@ lag(orbit, 1) IGNORE NULLS OVER w AS lag_ignore
 FROM
     planets
 WINDOW w AS (ORDER BY name ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING EXCLUDE CURRENT ROW);
+
 -- valid and invalid functions
 SELECT
     abs(1) IGNORE NULLS;
+
 -- fails
 SELECT
     no_such_window_func () IGNORE NULLS;
+
 -- fails, but not because of null treatment
 SELECT
     sum(orbit) IGNORE NULLS
 FROM
     planets;
+
 -- fails
 SELECT
     sum(orbit) OVER ()
 FROM
     planets;
+
 -- succeeds
 SELECT
     sum(orbit) RESPECT NULLS OVER ()
 FROM
     planets;
+
 -- fails
 SELECT
     sum(orbit) IGNORE NULLS OVER ()
 FROM
     planets;
+
 -- fails
 SELECT
     row_number() OVER ()
 FROM
     planets;
+
 -- succeeds
 SELECT
     row_number() RESPECT NULLS OVER ()
 FROM
     planets;
+
 -- fails
 SELECT
     row_number() IGNORE NULLS OVER ()
 FROM
     planets;
+
 -- fails
 SELECT
     rank() OVER ()
 FROM
     planets;
+
 -- succeeds
 SELECT
     rank() RESPECT NULLS OVER ()
 FROM
     planets;
+
 -- fails
 SELECT
     rank() IGNORE NULLS OVER ()
 FROM
     planets;
+
 -- fails
 SELECT
     dense_rank() OVER ()
 FROM
     planets;
+
 -- succeeds
 SELECT
     dense_rank() RESPECT NULLS OVER ()
 FROM
     planets;
+
 -- fails
 SELECT
     dense_rank() IGNORE NULLS OVER ()
 FROM
     planets;
+
 -- fails
 SELECT
     percent_rank() OVER ()
 FROM
     planets;
+
 -- succeeds
 SELECT
     percent_rank() RESPECT NULLS OVER ()
 FROM
     planets;
+
 -- fails
 SELECT
     percent_rank() IGNORE NULLS OVER ()
 FROM
     planets;
+
 -- fails
 SELECT
     cume_dist() OVER ()
 FROM
     planets;
+
 -- succeeds
 SELECT
     cume_dist() RESPECT NULLS OVER ()
 FROM
     planets;
+
 -- fails
 SELECT
     cume_dist() IGNORE NULLS OVER ()
 FROM
     planets;
+
 -- fails
 SELECT
     ntile(1) OVER ()
 FROM
     planets;
+
 -- succeeds
 SELECT
     ntile(1) RESPECT NULLS OVER ()
 FROM
     planets;
+
 -- fails
 SELECT
     ntile(1) IGNORE NULLS OVER ()
 FROM
     planets;
+
 -- fails
 -- test two consecutive nulls
 UPDATE
@@ -4035,6 +4348,7 @@ SET
     orbit = NULL
 WHERE
     name = 'jupiter';
+
 SELECT
     name,
     orbit,
@@ -4046,6 +4360,7 @@ lag(orbit, 1) IGNORE NULLS OVER w AS lag_ignore
 FROM
     planets
 WINDOW w AS (ORDER BY name ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING);
+
 -- test partitions
 SELECT
     name,
@@ -4059,17 +4374,20 @@ lag(orbit, 1) IGNORE NULLS OVER w AS lag_ignore
 FROM
     planets
 WINDOW w AS (PARTITION BY distance ORDER BY name ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING);
+
 -- nth_value without nulls
 SELECT
     x,
     nth_value(x, 2) IGNORE NULLS OVER w
 FROM generate_series(1, 5) g (x)
 WINDOW w AS (ORDER BY x ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING EXCLUDE CURRENT ROW);
+
 SELECT
     x,
     nth_value(x, 2) IGNORE NULLS OVER w
 FROM generate_series(1, 5) g (x)
 WINDOW w AS (ORDER BY x ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING);
+
 -- EXCLUDE GROUP/TIES without ORDER BY: every row is a peer of the current
 -- row, so the IGNORE NULLS scan must stop at the end of the partition
 SELECT
@@ -4084,6 +4402,7 @@ FROM (
 ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING EXCLUDE GROUP)
 ORDER BY
     x;
+
 SELECT
     x,
     first_value(x) IGNORE NULLS OVER w,
@@ -4096,6 +4415,7 @@ FROM (
 RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING EXCLUDE TIES)
 ORDER BY
     x;
+
 SELECT
     p,
     x,
@@ -4108,8 +4428,10 @@ FROM (
 ORDER BY
     p,
     x;
+
 -- volatile arguments cannot use the IGNORE NULLS nullness cache
 CREATE TEMPORARY SEQUENCE null_treatment_seq;
+
 CREATE FUNCTION pg_temp.volatile_null (i int)
     RETURNS int
     LANGUAGE sql
@@ -4122,28 +4444,35 @@ CREATE FUNCTION pg_temp.volatile_null (i int)
             NULL
         END;
 $$;
+
 SELECT
     x,
     first_value(pg_temp.volatile_null (x)) IGNORE NULLS OVER (ORDER BY x ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
 FROM
     generate_series(1, 5) g (x);
+
 SELECT
     last_value
 FROM
     null_treatment_seq;
+
 ALTER SEQUENCE null_treatment_seq
     RESTART WITH 1;
+
 SELECT
     x,
     lead(pg_temp.volatile_null (x), 1) IGNORE NULLS OVER (ORDER BY x)
 FROM
     generate_series(1, 5) g (x);
+
 SELECT
     last_value
 FROM
     null_treatment_seq;
+
 ALTER SEQUENCE null_treatment_seq
     RESTART WITH 1;
+
 SELECT
     x,
     first_value((
@@ -4155,9 +4484,12 @@ SELECT
             END)) IGNORE NULLS OVER (ORDER BY x ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
 FROM
     generate_series(1, 5) g (x);
+
 SELECT
     last_value
 FROM
     null_treatment_seq;
+
 --cleanup
 DROP TABLE planets CASCADE;
+

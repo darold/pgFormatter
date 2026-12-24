@@ -1379,12 +1379,15 @@ CREATE FUNCTION silly_function (int)
 BEGIN ATOMIC
     SELECT
         $1;
-\if false
+    \if false
 END \endif
 ;
+
 END;
+
 \sf silly_function(int)
 DROP FUNCTION silly_function (int);
+
 -- :{?...} defined variable test
 \set i 1
 \if :{?i}
@@ -1399,8 +1402,10 @@ DROP FUNCTION silly_function (int);
 \endif
 SELECT
     : {?i} AS i_is_defined;
+
 SELECT
     NOT : {?no_such_var} AS no_such_var_is_not_defined;
+
 -- SHOW_CONTEXT
 \set SHOW_CONTEXT never
 DO $$
@@ -1409,6 +1414,7 @@ BEGIN
     RAISE EXCEPTION 'bar';
 END
 $$;
+
 \set SHOW_CONTEXT errors
 DO $$
 BEGIN
@@ -1416,6 +1422,7 @@ BEGIN
     RAISE EXCEPTION 'bar';
 END
 $$;
+
 \set SHOW_CONTEXT always
 DO $$
 BEGIN
@@ -1423,9 +1430,11 @@ BEGIN
     RAISE EXCEPTION 'bar';
 END
 $$;
+
 -- test printing and clearing the query buffer
 SELECT
     1;
+
 \p
 SELECT
     2 \r
@@ -1440,6 +1449,7 @@ SELECT
         5
     ORDER BY
         1;
+
 \r
 \p
 -- tests for special result variables
@@ -1449,6 +1459,7 @@ SELECT
 UNION
 SELECT
     2;
+
 \echo 'error:' :ERROR
 \echo 'error code:' :SQLSTATE
 \echo 'number of rows:' :ROW_COUNT
@@ -1457,6 +1468,7 @@ SELECT
     1
 UNION
 ;
+
 \echo 'error:' :ERROR
 \echo 'error code:' :SQLSTATE
 \echo 'number of rows:' :ROW_COUNT
@@ -1464,6 +1476,7 @@ UNION
 \echo 'last error code:' :LAST_ERROR_SQLSTATE
 -- empty query
 ;
+
 \echo 'error:' :ERROR
 \echo 'error code:' :SQLSTATE
 \echo 'number of rows:' :ROW_COUNT
@@ -1472,6 +1485,7 @@ UNION
 \echo 'last error code:' :LAST_ERROR_SQLSTATE
 -- other query error
 DROP TABLE this_table_does_not_exist;
+
 \echo 'error:' :ERROR
 \echo 'error code:' :SQLSTATE
 \echo 'number of rows:' :ROW_COUNT
@@ -1483,12 +1497,14 @@ SELECT
     1
 UNION
 ;
+
 \echo 'error:' :ERROR
 \echo 'error code:' :SQLSTATE
 \echo 'last error message:' :LAST_ERROR_MESSAGE
 \set VERBOSITY sqlstate
 SELECT
     1 / 0;
+
 \echo 'error:' :ERROR
 \echo 'error code:' :SQLSTATE
 \echo 'last error message:' :LAST_ERROR_MESSAGE
@@ -1497,12 +1513,14 @@ SELECT
 SELECT
     3 AS three,
     4 AS four \gdesc
+
 \echo 'error:' :ERROR
 \echo 'error code:' :SQLSTATE
 \echo 'number of rows:' :ROW_COUNT
 -- \gdesc with an error
 SELECT
     4 AS \gdesc
+
 \echo 'error:' :ERROR
 \echo 'error code:' :SQLSTATE
 \echo 'number of rows:' :ROW_COUNT
@@ -1517,12 +1535,14 @@ FROM
 ORDER BY
     unique2
 LIMIT 19;
+
 \echo 'error:' :ERROR
 \echo 'error code:' :SQLSTATE
 \echo 'number of rows:' :ROW_COUNT
 -- chunked results with an error after the first chunk
 -- (we must disable parallel query here, else the behavior is timing-dependent)
 SET debug_parallel_query = OFF;
+
 SELECT
     1 / (15 - unique2)
 FROM
@@ -1530,67 +1550,96 @@ FROM
 ORDER BY
     unique2
 LIMIT 19;
+
 \echo 'error:' :ERROR
 \echo 'error code:' :SQLSTATE
 \echo 'number of rows:' :ROW_COUNT
 \echo 'last error message:' :LAST_ERROR_MESSAGE
 \echo 'last error code:' :LAST_ERROR_SQLSTATE
 RESET debug_parallel_query;
+
 \unset FETCH_COUNT
 CREATE SCHEMA testpart;
+
 CREATE ROLE regress_partitioning_role;
+
 ALTER SCHEMA testpart OWNER TO regress_partitioning_role;
+
 SET ROLE TO regress_partitioning_role;
+
 -- run test inside own schema and hide other partitions
 SET search_path TO testpart;
+
 CREATE TABLE testtable_apple (
     logdate date
 );
+
 CREATE TABLE testtable_orange (
     logdate date
 );
+
 CREATE INDEX testtable_apple_index ON testtable_apple (logdate);
+
 CREATE INDEX testtable_orange_index ON testtable_orange (logdate);
+
 CREATE TABLE testpart_apple (
     logdate date
 )
 PARTITION BY RANGE (logdate);
+
 CREATE TABLE testpart_orange (
     logdate date
 )
 PARTITION BY RANGE (logdate);
+
 CREATE INDEX testpart_apple_index ON testpart_apple (logdate);
+
 CREATE INDEX testpart_orange_index ON testpart_orange (logdate);
+
 -- only partition related object should be displayed
 \dP test*apple*
 \dPt test*apple*
 \dPi test*apple*
 DROP TABLE testtable_apple;
+
 DROP TABLE testtable_orange;
+
 DROP TABLE testpart_apple;
+
 DROP TABLE testpart_orange;
+
 CREATE TABLE parent_tab (
     id int
 )
 PARTITION BY RANGE (id);
+
 CREATE INDEX parent_index ON parent_tab (id);
+
 CREATE TABLE child_0_10 PARTITION OF parent_tab
 FOR VALUES FROM (0) TO (10);
+
 CREATE TABLE child_10_20 PARTITION OF parent_tab
 FOR VALUES FROM (10) TO (20);
+
 CREATE TABLE child_20_30 PARTITION OF parent_tab
 FOR VALUES FROM (20) TO (30);
+
 INSERT INTO parent_tab
     VALUES (generate_series(0, 29));
+
 CREATE TABLE child_30_40 PARTITION OF parent_tab
 FOR VALUES FROM (30) TO (40)
 PARTITION BY RANGE (id);
+
 CREATE TABLE child_30_35 PARTITION OF child_30_40
 FOR VALUES FROM (30) TO (35);
+
 CREATE TABLE child_35_40 PARTITION OF child_30_40
 FOR VALUES FROM (35) TO (40);
+
 INSERT INTO parent_tab
     VALUES (generate_series(30, 39));
+
 \dPt
 \dPi
 \dP testpart.*
@@ -1600,10 +1649,15 @@ INSERT INTO parent_tab
 \dPn
 \dPn testpart.*
 DROP TABLE parent_tab CASCADE;
+
 DROP SCHEMA testpart;
+
 SET search_path TO DEFAULT;
+
 SET ROLE TO DEFAULT;
+
 DROP ROLE regress_partitioning_role;
+
 -- \d on toast table (use pg_statistic's toast table, which has a known name)
 \d pg_toast.pg_toast_2619
 -- check printing info about access methods
@@ -1626,9 +1680,11 @@ DROP ROLE regress_partitioning_role;
 \dAp * pg_catalog.uuid_ops
 -- check \dconfig
 SET work_mem = 10240;
+
 \dconfig work_mem
 \dconfig+ work*
 RESET work_mem;
+
 -- check \df, \do with argument specifications
 \df *sqrt
 \df *sqrt num*
@@ -1645,6 +1701,7 @@ RESET work_mem;
 -- check \df+
 -- we have to use functions with a predictable owner name, so make a role
 CREATE ROLE regress_psql_user superuser;
+
 BEGIN;
 SET session AUTHORIZATION regress_psql_user;
 CREATE FUNCTION psql_df_internal (float8)

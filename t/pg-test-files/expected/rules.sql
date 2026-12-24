@@ -3115,6 +3115,7 @@ BEGIN ATOMIC
     WITH (
         OLD AS o, NEW AS n) merge_action () AS action, *, o.*, n.*;
 END;
+
 \sf merge_sf_test
 CREATE FUNCTION merge_sf_test2 ()
     RETURNS void
@@ -3129,85 +3130,121 @@ BEGIN ATOMIC
     WHEN NOT MATCHED BY SOURCE THEN
         DELETE;
 END;
+
 \sf merge_sf_test2
 DROP FUNCTION merge_sf_test;
+
 DROP FUNCTION merge_sf_test2;
+
 DROP TABLE sf_target;
+
 --
 -- Test enabling/disabling
 --
 CREATE TABLE ruletest1 (
     a int
 );
+
 CREATE TABLE ruletest2 (
     b int
 );
+
 CREATE RULE rule1 AS ON INSERT TO ruletest1
     DO INSTEAD
     INSERT INTO ruletest2 VALUES (NEW.*);
+
 INSERT INTO ruletest1
     VALUES (1);
+
 ALTER TABLE ruletest1 DISABLE RULE rule1;
+
 INSERT INTO ruletest1
     VALUES (2);
+
 ALTER TABLE ruletest1 ENABLE RULE rule1;
+
 SET session_replication_role = REPLICA;
+
 INSERT INTO ruletest1
     VALUES (3);
+
 ALTER TABLE ruletest1 ENABLE REPLICA RULE rule1;
+
 INSERT INTO ruletest1
     VALUES (4);
+
 RESET session_replication_role;
+
 INSERT INTO ruletest1
     VALUES (5);
+
 SELECT
     *
 FROM
     ruletest1;
+
 SELECT
     *
 FROM
     ruletest2;
+
 DROP TABLE ruletest1;
+
 DROP TABLE ruletest2;
+
 --
 -- Test non-SELECT rule on security invoker view.
 -- Should use view owner's permissions.
 --
 CREATE USER regress_rule_user1;
+
 CREATE TABLE ruletest_t1 (
     x int
 );
+
 CREATE TABLE ruletest_t2 (
     x int
 );
+
 CREATE VIEW ruletest_v1 WITH ( security_invoker = TRUE
 ) AS
 SELECT
     *
 FROM
     ruletest_t1;
+
 GRANT INSERT ON ruletest_v1 TO regress_rule_user1;
+
 CREATE RULE rule1 AS ON INSERT TO ruletest_v1
     DO INSTEAD
     INSERT INTO ruletest_t2 VALUES (NEW.*);
+
 SET SESSION AUTHORIZATION regress_rule_user1;
+
 INSERT INTO ruletest_v1
     VALUES (1);
+
 RESET SESSION AUTHORIZATION;
+
 -- Test that main query's relation's permissions are checked before
 -- the rule action's relation's.
 CREATE TABLE ruletest_t3 (
     x int
 );
+
 CREATE RULE rule2 AS ON UPDATE
     TO ruletest_t1
         DO INSTEAD
         INSERT INTO ruletest_t2 VALUES (OLD.*);
+
 REVOKE ALL ON ruletest_t2 FROM regress_rule_user1;
+
 REVOKE ALL ON ruletest_t3 FROM regress_rule_user1;
+
 ALTER TABLE ruletest_t1 OWNER TO regress_rule_user1;
+
 SET SESSION AUTHORIZATION regress_rule_user1;
+
 UPDATE
     ruletest_t1 t1
 SET
@@ -3216,18 +3253,28 @@ FROM
     ruletest_t3 t3
 WHERE
     t1.x = t3.x;
+
 RESET SESSION AUTHORIZATION;
+
 SELECT
     *
 FROM
     ruletest_t1;
+
 SELECT
     *
 FROM
     ruletest_t2;
+
 DROP VIEW ruletest_v1;
+
 DROP RULE rule2 ON ruletest_t1;
+
 DROP TABLE ruletest_t3;
+
 DROP TABLE ruletest_t2;
+
 DROP TABLE ruletest_t1;
+
 DROP USER regress_rule_user1;
+

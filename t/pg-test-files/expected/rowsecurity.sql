@@ -56,9 +56,7 @@ CREATE OR REPLACE FUNCTION f_leak (text)
     AS '
 BEGIN
     RAISE NOTICE ''f_leak => %'', $1;
-
-RETURN TRUE;
-
+    RETURN TRUE;
 END;
 ';
 
@@ -5870,9 +5868,7 @@ CREATE FUNCTION op_leak (int, int)
     AS '
 BEGIN
     RAISE NOTICE ''op_leak => %, %'', $1, $2;
-
-RETURN $1 < $2;
-
+    RETURN $1 < $2;
 END;
 '
 LANGUAGE plpgsql;
@@ -6409,13 +6405,13 @@ CREATE FUNCTION rls_f (text)
     RETURNS text
 BEGIN ATOMIC
     SELECT
-        set_config('rls_test.blah',
-            $1,
-            TRUE) || set_config('row_security', 'false', TRUE) || string_agg(c, ',' ORDER BY c)
+        set_config('rls_test.blah', $1, TRUE) || set_config('row_security', 'false', TRUE) || string_agg(c, ',' ORDER BY c)
     FROM
         rls_t;
 END;
+
 SET plan_cache_mode TO force_custom_plan;
+
 -- Table owner bypasses RLS
 SELECT
     rls_f (c)
@@ -6423,17 +6419,22 @@ FROM
     test_t
 ORDER BY
     rls_f;
+
 -- For other users, changes in row_security setting
 -- should lead to RLS error during query rewrite
 SET ROLE regress_rls_alice;
+
 SELECT
     rls_f (c)
 FROM
     test_t
 ORDER BY
     rls_f;
+
 RESET ROLE;
+
 SET plan_cache_mode TO force_generic_plan;
+
 -- Table owner bypasses RLS, although cached plan will be invalidated
 SELECT
     rls_f (c)
@@ -6441,66 +6442,97 @@ FROM
     test_t
 ORDER BY
     rls_f;
+
 -- For other users, changes in row_security setting
 -- should lead to plan invalidation and RLS error during query rewrite
 SET ROLE regress_rls_alice;
+
 SELECT
     rls_f (c)
 FROM
     test_t
 ORDER BY
     rls_f;
+
 RESET ROLE;
+
 RESET plan_cache_mode;
+
 RESET rls_test.blah;
+
 DROP FUNCTION rls_f (text);
+
 DROP TABLE rls_t, test_t;
+
 --
 -- Clean up objects
 --
 RESET SESSION AUTHORIZATION;
+
 DROP SCHEMA regress_rls_schema CASCADE;
+
 DROP USER regress_rls_alice;
+
 DROP USER regress_rls_bob;
+
 DROP USER regress_rls_carol;
+
 DROP USER regress_rls_dave;
+
 DROP USER regress_rls_exempt_user;
+
 DROP ROLE regress_rls_group1;
+
 DROP ROLE regress_rls_group2;
+
 -- Arrange to have a few policies left over, for testing
 -- pg_dump/pg_restore
 CREATE SCHEMA regress_rls_schema;
+
 CREATE TABLE rls_tbl (
     c1 int
 );
+
 ALTER TABLE rls_tbl ENABLE ROW LEVEL SECURITY;
+
 CREATE POLICY p1 ON rls_tbl
     USING (c1 > 5);
+
 CREATE POLICY p2 ON rls_tbl
     FOR SELECT
     USING (c1 <= 3);
+
 CREATE POLICY p3 ON rls_tbl
     FOR UPDATE
     USING (c1 <= 3)
     WITH CHECK (c1 > 5);
+
 CREATE POLICY p4 ON rls_tbl
     FOR DELETE
     USING (c1 <= 3);
+
 CREATE TABLE rls_tbl_force (
     c1 int
 );
+
 ALTER TABLE rls_tbl_force ENABLE ROW LEVEL SECURITY;
+
 ALTER TABLE rls_tbl_force FORCE ROW LEVEL SECURITY;
+
 CREATE POLICY p1 ON rls_tbl_force
     USING (c1 = 5)
     WITH CHECK (c1 < 5);
+
 CREATE POLICY p2 ON rls_tbl_force
     FOR SELECT
     USING (c1 = 8);
+
 CREATE POLICY p3 ON rls_tbl_force
     FOR UPDATE
     USING (c1 = 8)
     WITH CHECK (c1 >= 5);
+
 CREATE POLICY p4 ON rls_tbl_force
     FOR DELETE
     USING (c1 = 8);
+

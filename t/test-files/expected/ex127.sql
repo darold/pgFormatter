@@ -57,8 +57,8 @@ $body$
 BEGIN
     PERFORM
         1;
-
-END $body$;
+END
+$body$;
 
 CREATE FUNCTION f (int)
     RETURNS int

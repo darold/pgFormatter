@@ -1532,7 +1532,6 @@ CREATE FUNCTION no_op_trig_fn ()
     AS '
 BEGIN
     RETURN NULL;
-
 END;
 ';
 

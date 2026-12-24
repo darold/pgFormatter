@@ -35,9 +35,7 @@ CREATE FUNCTION f_leak (text)
     AS '
 BEGIN
     RAISE NOTICE ''f_leak => %'', $1;
-
-RETURN TRUE;
-
+    RETURN TRUE;
 END;
 ';
 

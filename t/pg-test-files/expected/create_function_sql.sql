@@ -366,6 +366,7 @@ BEGIN ATOMIC
     RETURN FALSE;
 ;
 END;
+
 CREATE FUNCTION functest_S_10 (a text, b date)
     RETURNS boolean
     LANGUAGE SQL
@@ -374,18 +375,21 @@ BEGIN ATOMIC
         a = 'abcd'
         AND b > '2001-01-01';
 END;
+
 CREATE FUNCTION functest_S_13 ()
     RETURNS boolean
 BEGIN ATOMIC
     SELECT
         1;
-SELECT
-    FALSE;
+    SELECT
+        FALSE;
 END;
+
 -- check display of function arguments in sub-SELECT
 CREATE TABLE functest1 (
     i int
 );
+
 CREATE FUNCTION functest_S_16 (a int, b int)
     RETURNS void
     LANGUAGE SQL
@@ -394,6 +398,7 @@ BEGIN ATOMIC
     SELECT
         a + $2;
 END;
+
 -- error: duplicate function body
 CREATE FUNCTION functest_S_xxx (x int)
     RETURNS int
@@ -402,16 +407,19 @@ CREATE FUNCTION functest_S_xxx (x int)
     SELECT
         x * 2
 $$ RETURN x * 3;
+
 -- polymorphic arguments not allowed in this form
 CREATE FUNCTION functest_S_xx (x anyarray)
     RETURNS anyelement
     LANGUAGE SQL
     RETURN x[1];
+
 -- check reporting of parse-analysis errors
 CREATE FUNCTION functest_S_xx (x date)
     RETURNS boolean
     LANGUAGE SQL
     RETURN x > 1;
+
 -- tricky parsing
 CREATE FUNCTION functest_S_15 (x int)
     RETURNS boolean
@@ -424,46 +432,64 @@ BEGIN ATOMIC
             FALSE
         END;
 END;
+
 SELECT
     functest_S_1 ('abcd', '2020-01-01');
+
 SELECT
     functest_S_2 (ARRAY['1', '2', '3']);
+
 SELECT
     functest_S_3 ();
+
 SELECT
     functest_S_10 ('abcd', '2020-01-01');
+
 SELECT
     functest_S_13 ();
+
 SELECT
     pg_get_functiondef('functest_S_1'::regproc);
+
 SELECT
     pg_get_functiondef('functest_S_2'::regproc);
+
 SELECT
     pg_get_functiondef('functest_S_3'::regproc);
+
 SELECT
     pg_get_functiondef('functest_S_3a'::regproc);
+
 SELECT
     pg_get_functiondef('functest_S_10'::regproc);
+
 SELECT
     pg_get_functiondef('functest_S_13'::regproc);
+
 SELECT
     pg_get_functiondef('functest_S_15'::regproc);
+
 SELECT
     pg_get_functiondef('functest_S_16'::regproc);
+
 DROP TABLE functest1 CASCADE;
+
 -- test with views
 CREATE TABLE functest3 (
     a int
 );
+
 INSERT INTO functest3
 VALUES
     (1),
     (2);
+
 CREATE VIEW functestv3 AS
 SELECT
     *
 FROM
     functest3;
+
 CREATE FUNCTION functest_S_14 ()
     RETURNS bigint RETURN (
         SELECT
@@ -471,19 +497,25 @@ CREATE FUNCTION functest_S_14 ()
         FROM
             functestv3
 );
+
 SELECT
     functest_S_14 ();
+
 DROP TABLE functest3 CASCADE;
+
 -- Check reporting of temporary-object dependencies within SQL-standard body
 -- (tests elsewhere already cover dependencies on arg and result types)
 CREATE TEMP SEQUENCE mytempseq;
+
 CREATE FUNCTION functest_tempseq ()
     RETURNS int RETURN nextval (
         'mytempseq'
 );
+
 -- This discards mytempseq and therefore functest_tempseq().  If it fails to,
 -- the function will appear in the information_schema tests below.
 DISCARD TEMP;
+
 -- information_schema tests
 CREATE FUNCTION functest_IS_1 (a int, b int DEFAULT 1, c text DEFAULT 'foo')
     RETURNS int
@@ -492,6 +524,7 @@ CREATE FUNCTION functest_IS_1 (a int, b int DEFAULT 1, c text DEFAULT 'foo')
     SELECT
         $1 + $2;
 ';
+
 CREATE FUNCTION functest_IS_2 (out a int, b int DEFAULT 1)
     RETURNS int
     LANGUAGE SQL
@@ -499,6 +532,7 @@ CREATE FUNCTION functest_IS_2 (out a int, b int DEFAULT 1)
     SELECT
         $1;
 ';
+
 CREATE FUNCTION functest_IS_3 (a int DEFAULT 1, out b int)
     RETURNS int
     LANGUAGE SQL
@@ -506,6 +540,7 @@ CREATE FUNCTION functest_IS_3 (a int DEFAULT 1, out b int)
     SELECT
         $1;
 ';
+
 SELECT
     routine_name,
     ordinal_position,
@@ -520,7 +555,9 @@ WHERE
 ORDER BY
     1,
     2;
+
 DROP FUNCTION functest_IS_1 (int, int, text), functest_IS_2 (int), functest_IS_3 (int);
+
 -- routine usage views
 CREATE FUNCTION functest_IS_4a ()
     RETURNS int
@@ -529,6 +566,7 @@ CREATE FUNCTION functest_IS_4a ()
     SELECT
         1;
 ';
+
 CREATE FUNCTION functest_IS_4b (x int DEFAULT functest_IS_4a ())
     RETURNS int
     LANGUAGE SQL
@@ -536,7 +574,9 @@ CREATE FUNCTION functest_IS_4b (x int DEFAULT functest_IS_4a ())
     SELECT
         x;
 ';
+
 CREATE SEQUENCE functest1;
+
 CREATE FUNCTION functest_IS_5 (x int DEFAULT nextval('functest1'))
     RETURNS int
     LANGUAGE SQL
@@ -544,16 +584,19 @@ CREATE FUNCTION functest_IS_5 (x int DEFAULT nextval('functest1'))
     SELECT
         x;
 ';
+
 CREATE FUNCTION functest_IS_6 ()
     RETURNS int
     LANGUAGE SQL
     RETURN nextval (
         'functest1'
 );
+
 CREATE TABLE functest2 (
     a int,
     b int
 );
+
 CREATE FUNCTION functest_IS_7 ()
     RETURNS int
     LANGUAGE SQL
@@ -563,6 +606,7 @@ CREATE FUNCTION functest_IS_7 ()
         FROM
             functest2
 );
+
 SELECT
     r0.routine_name,
     r1.routine_name
@@ -576,6 +620,7 @@ WHERE
 ORDER BY
     1,
     2;
+
 SELECT
     routine_name,
     sequence_name
@@ -586,6 +631,7 @@ WHERE
 ORDER BY
     1,
     2;
+
 SELECT
     routine_name,
     table_name,
@@ -597,6 +643,7 @@ WHERE
 ORDER BY
     1,
     2;
+
 SELECT
     routine_name,
     table_name
@@ -607,10 +654,14 @@ WHERE
 ORDER BY
     1,
     2;
+
 DROP FUNCTION functest_IS_4a CASCADE;
+
 DROP SEQUENCE functest1
     CASCADE;
+
 DROP TABLE functest2 CASCADE;
+
 -- overload
 CREATE FUNCTION functest_B_2 (bigint)
     RETURNS bool
@@ -620,10 +671,14 @@ CREATE FUNCTION functest_B_2 (bigint)
     SELECT
         $1 > 0;
 ';
+
 DROP FUNCTION functest_b_1;
+
 DROP FUNCTION functest_b_1;
+
 -- error, not found
 DROP FUNCTION functest_b_2;
+
 -- error, ambiguous
 -- CREATE OR REPLACE tests
 CREATE FUNCTION functest1 (a int)
@@ -633,6 +688,7 @@ CREATE FUNCTION functest1 (a int)
     SELECT
         $1;
 ';
+
 CREATE OR REPLACE FUNCTION functest1 (a int)
     RETURNS int
     LANGUAGE SQL
@@ -641,13 +697,16 @@ AS '
     SELECT
         $1;
 ';
+
 CREATE OR REPLACE PROCEDURE functest1 (a int)
 LANGUAGE SQL
 AS '
     SELECT
         $1;
 ';
+
 DROP FUNCTION functest1 (a int);
+
 -- early shutdown of set-returning functions
 CREATE FUNCTION functest_srf0 ()
     RETURNS SETOF int
@@ -658,18 +717,22 @@ CREATE FUNCTION functest_srf0 ()
     FROM
         generate_series(1, 100) i
 $$;
+
 SELECT
     functest_srf0 ()
 LIMIT 5;
+
 -- inlining of set-returning functions
 CREATE TABLE functest3 (
     a int
 );
+
 INSERT INTO functest3
 VALUES
     (1),
     (2),
     (3);
+
 CREATE FUNCTION functest_sri1 ()
     RETURNS SETOF int
     LANGUAGE SQL
@@ -680,10 +743,12 @@ CREATE FUNCTION functest_sri1 ()
     FROM
         functest3;
 ';
+
 SELECT
     *
 FROM
     functest_sri1 ();
+
 EXPLAIN (
     VERBOSE,
     COSTS OFF
@@ -692,6 +757,7 @@ SELECT
     *
 FROM
     functest_sri1 ();
+
 CREATE FUNCTION functest_sri2 ()
     RETURNS SETOF int
     LANGUAGE SQL
@@ -702,10 +768,12 @@ BEGIN ATOMIC
     FROM
         functest3;
 END;
+
 SELECT
     *
 FROM
     functest_sri2 ();
+
 EXPLAIN (
     VERBOSE,
     COSTS OFF
@@ -714,7 +782,9 @@ SELECT
     *
 FROM
     functest_sri2 ();
+
 DROP TABLE functest3 CASCADE;
+
 -- Check behavior of VOID-returning SQL functions
 CREATE FUNCTION voidtest1 (a int)
     RETURNS VOID
@@ -723,8 +793,10 @@ CREATE FUNCTION voidtest1 (a int)
     SELECT
         a + 1
 $$;
+
 SELECT
     voidtest1 (42);
+
 CREATE FUNCTION voidtest2 (a int, b int)
     RETURNS VOID
     LANGUAGE SQL
@@ -732,8 +804,10 @@ CREATE FUNCTION voidtest2 (a int, b int)
     SELECT
         voidtest1 (a + b)
 $$;
+
 SELECT
     voidtest2 (11, 22);
+
 -- currently, we can inline voidtest2 but not voidtest1
 EXPLAIN (
     VERBOSE,
@@ -741,9 +815,11 @@ EXPLAIN (
 )
 SELECT
     voidtest2 (11, 22);
+
 CREATE TEMP TABLE sometable (
     f1 int
 );
+
 CREATE FUNCTION voidtest3 (a int)
     RETURNS VOID
     LANGUAGE SQL
@@ -751,8 +827,10 @@ CREATE FUNCTION voidtest3 (a int)
     INSERT INTO sometable
         VALUES (a + 1)
 $$;
+
 SELECT
     voidtest3 (17);
+
 CREATE FUNCTION voidtest4 (a int)
     RETURNS VOID
     LANGUAGE SQL
@@ -762,9 +840,12 @@ CREATE FUNCTION voidtest4 (a int)
     RETURNING
         f1
 $$;
+
 SELECT
     voidtest4 (39);
+
 TABLE sometable;
+
 CREATE FUNCTION voidtest5 (a int)
     RETURNS SETOF VOID
     LANGUAGE SQL
@@ -772,13 +853,16 @@ CREATE FUNCTION voidtest5 (a int)
     SELECT
         generate_series(1, a)
 $$ STABLE;
+
 SELECT
     *
 FROM
     voidtest5 (3);
+
 -- DDL within a SQL function can now affect later statements in the function;
 -- though that doesn't work if check_function_bodies is on.
 SET check_function_bodies TO OFF;
+
 CREATE FUNCTION create_and_insert ()
     RETURNS VOID
     LANGUAGE sql
@@ -789,9 +873,12 @@ CREATE FUNCTION create_and_insert ()
 INSERT INTO ddl_test
     VALUES (1.2);
 $$;
+
 SELECT
     create_and_insert ();
+
 TABLE ddl_test;
+
 CREATE FUNCTION alter_and_insert ()
     RETURNS VOID
     LANGUAGE sql
@@ -801,10 +888,14 @@ CREATE FUNCTION alter_and_insert ()
     INSERT INTO ddl_test
         VALUES (1.2);
 $$;
+
 SELECT
     alter_and_insert ();
+
 TABLE ddl_test;
+
 RESET check_function_bodies;
+
 -- Regression tests for bugs:
 -- Check that arguments that are R/W expanded datums aren't corrupted by
 -- multiple uses.  This test knows that array_append() returns a R/W datum
@@ -818,11 +909,13 @@ CREATE FUNCTION double_append (anyarray, anyelement)
     SELECT
         array_append($1, $2) || array_append($1, $2)
 $$;
+
 SELECT
     double_append (array_append(ARRAY[q1], q2), q3)
 FROM (
     VALUES (1, 2, 3),
         (4, 5, 6)) v (q1, q2, q3);
+
 -- Check that we can re-use a SQLFunctionCache after a run-time error.
 -- This function will fail with zero-divide at run time (not plan time).
 CREATE FUNCTION part_hashint4_error (value int4, seed int8)
@@ -833,20 +926,26 @@ CREATE FUNCTION part_hashint4_error (value int4, seed int8)
     SELECT
         value + seed + random()::int / 0
 $$;
+
 -- Put it into an operator class so that FmgrInfo will be cached in relcache.
 CREATE OPERATOR CLASS part_test_int4_ops_bad FOR TYPE int4
     USING HASH AS FUNCTION 2 part_hashint4_error (int4, int8
 );
+
 CREATE TABLE pt (
     i int
 )
 PARTITION BY HASH (i part_test_int4_ops_bad);
+
 CREATE TABLE p1 PARTITION OF pt
 FOR VALUES WITH (MODULUS 4, REMAINDER 0);
+
 INSERT INTO pt
     VALUES (1);
+
 INSERT INTO pt
     VALUES (1);
+
 -- Things that shouldn't work:
 CREATE FUNCTION test1 (int)
     RETURNS int
@@ -855,12 +954,14 @@ CREATE FUNCTION test1 (int)
     SELECT
         ''not an integer'';
 ';
+
 CREATE FUNCTION test1 (int)
     RETURNS int
     LANGUAGE SQL
     AS '
     NOT even SQL;
 ';
+
 CREATE FUNCTION test1 (int)
     RETURNS int
     LANGUAGE SQL
@@ -870,6 +971,7 @@ CREATE FUNCTION test1 (int)
         2,
         3;
 ';
+
 CREATE FUNCTION test1 (int)
     RETURNS int
     LANGUAGE SQL
@@ -877,13 +979,16 @@ CREATE FUNCTION test1 (int)
     SELECT
         $2;
 ';
+
 CREATE FUNCTION test1 (int)
     RETURNS int
     LANGUAGE SQL
     AS '
     a;
+
 ',
 'b';
+
 CREATE FUNCTION test1 (int)
     RETURNS int
     LANGUAGE SQL
@@ -896,10 +1001,16 @@ CREATE FUNCTION test1 (int)
         LANGUAGE SQL
         AS
 '';
+
 SELECT
     test1 (0);
+
 RESET check_function_bodies;
+
 -- Cleanup
 DROP SCHEMA temp_func_test CASCADE;
+
 DROP USER regress_unpriv_user;
+
 RESET search_path;
+

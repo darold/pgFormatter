@@ -6164,7 +6164,8 @@ LANGUAGE plpgsql
 $$
 BEGIN
     RETURN 1;
-END $$;
+END
+$$;
 DO $$
 DECLARE
     r record;

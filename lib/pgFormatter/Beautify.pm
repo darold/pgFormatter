@@ -2067,6 +2067,7 @@ sub beautify {
 	$self->{'_is_in_domain'}               = 0;
 	$self->{'_is_in_declare'}              = 0;
 	$self->{'_is_in_block'}                = -1;
+	$self->{'_is_in_bare_block'}           = 0;
 	$self->{'_is_in_work'}                 = 0;
 	$self->{'_is_in_function'}             = 0;
 	$self->{'_is_in_merge'}                = 0;
@@ -3119,9 +3120,16 @@ sub beautify {
 			$last = $self->_set_last( $token, $last );
 			next;
 		}
-		elsif ( $token =~ /^DO$/i
+		elsif (
+			$token =~ /^DO$/i
 			and !$self->{'_fct_code_delimiter'}
-			and $self->_next_token =~ /^\$[^\s]*/ )
+			and (
+				$self->_next_token =~ /^\$[^\s]*/
+				or (    $self->_next_token =~ /^LANGUAGE$/i
+					and defined $self->{'_tokens'}[2]
+					and $self->{'_tokens'}[2] =~ /^\$[^\s]*\$$/ )
+			)
+		  )
 		{
 			@{ $self->{'_begin_level'} } = ();
 			$self->{'_fct_code_delimiter'}    = '1';
@@ -3134,8 +3142,12 @@ sub beautify {
 			next;
 		}
 
-		# Store function code delimiter
-		if ( $self->{'_fct_code_delimiter'} eq '1' ) {
+		# Store function code delimiter, the language of a DO block can be
+		# given before its code: DO LANGUAGE plpgsql $$ ... $$
+		if (    $self->{'_fct_code_delimiter'} eq '1'
+			and $token !~ /^LANGUAGE$/i
+			and ( !defined $last or uc($last) ne 'LANGUAGE' ) )
+		{
 			if ( $self->_next_token =~ /CODEPART/ ) {
 				$self->{'_fct_code_delimiter'} = '0';
 			}
@@ -3163,6 +3175,7 @@ sub beautify {
 
 			if ( $self->{'_fct_code_delimiter'} eq "'" ) {
 				$self->{'_is_in_block'}     = -1;
+				$self->{'_is_in_bare_block'} = 0;
 				$self->{'_is_in_exception'} = 0;
 				$self->_reset_level( $token, $last )
 				  if ( $self->_next_token eq ';' );
@@ -3189,6 +3202,7 @@ sub beautify {
 			&& $token eq $self->{'_fct_code_delimiter'} )
 		{
 			$self->{'_is_in_block'}           = -1;
+			$self->{'_is_in_bare_block'} = 0;
 			$self->{'_is_in_exception'}       = 0;
 			$self->{'_is_in_create_function'} = 0;
 			$self->_reset_level( $token, $last );
@@ -3207,6 +3221,7 @@ sub beautify {
 		####
 		if ( uc($token) eq 'DECLARE' and $self->{'_is_in_create_function'} ) {
 			$self->{'_is_in_block'}     = -1;
+			$self->{'_is_in_bare_block'} = 0;
 			$self->{'_is_in_exception'} = 0;
 			$self->{'_is_in_declare'}   = 1;
 			$self->_reset_level( $token, $last );
@@ -3224,6 +3239,8 @@ sub beautify {
 			$self->_new_line( $token, $last );
 			$self->_over( $token, $last );
 			$self->{'_is_in_block'}++;
+			$self->{'_is_in_bare_block'} = 1
+			  if ( !$self->{'_fct_code_delimiter'} );
 
 			# Store current indent position to print END at the right level
 			$self->_push_level( $self->{'_level'}, $token, $last );
@@ -3238,11 +3255,16 @@ sub beautify {
 			$self->_add_token($token);
 			if ( defined $self->_next_token
 				&& $self->_next_token !~
-				/^(WORK|TRANSACTION|ISOLATION|ATOMIC|;)$/i )
+				/^(WORK|TRANSACTION|TRAN|ISOLATION|READ|NOT|DEFERRABLE|ATOMIC|;|\\.*)$/is )
 			{
 				$self->_new_line( $token, $last );
 				$self->_over( $token, $last );
 				$self->{'_is_in_block'}++;
+
+				# A BEGIN ... END block of code outside a function body,
+				# like a BEGIN ATOMIC body or a block written alone.
+				$self->{'_is_in_bare_block'} = 1
+				  if ( !$self->{'_fct_code_delimiter'} );
 
 				# Store current indent position to print END at the right level
 				$self->_push_level( $self->{'_level'}, $token, $last );
@@ -3251,7 +3273,7 @@ sub beautify {
 			  if ( !$self->{'no_grouping'}
 				and defined $self->_next_token
 				&& $self->_next_token =~
-				/^(WORK|TRANSACTION|ISOLATION|ATOMIC|;)$/i );
+				/^(WORK|TRANSACTION|TRAN|ISOLATION|READ|NOT|DEFERRABLE|;|\\.*)$/is );
 			$last = $self->_set_last( $token, $last );
 			next;
 		}
@@ -4767,6 +4789,14 @@ sub beautify {
 			{
 				if ( $self->{'_is_in_block'} == 0 ) {
 					$self->_reset_level( $token, $last );
+					if ( $self->{'_is_in_bare_block'}
+						and !$self->{'_fct_code_delimiter'} )
+					{
+						$self->{'_is_in_block'}           = -1;
+						$self->{'_is_in_bare_block'}      = 0;
+						$self->{'_is_in_create_function'} = 0;
+						$self->{'_language_sql'}          = 0;
+					}
 				}
 				else {
 					$self->_set_level( $self->_pop_level( $token, $last ) - 1,
@@ -5161,8 +5191,9 @@ sub beautify {
 				$self->{'_fct_code_delimiter'} = "";
 				$self->{'_language_sql'}       = 0;
 			}
-			if ( $self->{'_is_in_block'} != -1
-				and !$self->{'_fct_code_delimiter'} )
+			if (    $self->{'_is_in_block'} != -1
+				and !$self->{'_fct_code_delimiter'}
+				and !$self->{'_is_in_bare_block'} )
 			{
 				$self->{'_is_in_block'}     = -1;
 				$self->{'_is_in_procedure'} = 0;

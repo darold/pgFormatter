@@ -1093,7 +1093,6 @@ BEGIN
 END;
 $$;
 ROLLBACK;
-
 --source constants
 BEGIN;
 MERGE INTO target t

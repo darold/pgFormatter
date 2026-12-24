@@ -124,6 +124,7 @@ BEGIN ATOMIC
         c.relnamespace = 'stats_import'::regnamespace
         AND c.relname = p_relname;
 END;
+
 -- Comparison function for pg_statistic.  The two relations defined by
 -- the function caller are compared.
 CREATE FUNCTION stats_import.pg_statistic_get_difference (a text, b text)
@@ -157,6 +158,7 @@ FROM (TABLE bset
 EXCEPT
 TABLE aset) AS b_minus_a;
 END;
+
 -- Test to detect any new columns added to pg_stats_ext.  If any columns
 -- are added, we may need to update pg_stats_ext_flat() and the facilities
 -- we are testing.
@@ -167,6 +169,7 @@ FROM
 WHERE
     attrelid = 'pg_catalog.pg_stats_ext'::regclass
     AND attnum > 0;
+
 -- Create a view that is used purely for the type based on pg_stats_ext.
 CREATE VIEW stats_import.pg_stats_ext_flat_t AS
 SELECT
@@ -180,6 +183,7 @@ FROM
     pg_stats_ext
 WHERE
     FALSE;
+
 -- Function to retrieve data used for diff comparisons between two
 -- relations based on the contents of pg_stats_ext.
 CREATE FUNCTION stats_import.pg_stats_ext_flat (p_statname text)
@@ -198,6 +202,7 @@ BEGIN ATOMIC
         statistics_schemaname = 'stats_import'
         AND statistics_name = p_statname;
 END;
+
 -- Comparison function for pg_stats_ext.  The two relations defined by
 -- the function caller are compared.
 CREATE FUNCTION stats_import.pg_stats_ext_get_difference (a text, b text)
@@ -231,6 +236,7 @@ FROM (TABLE bset
 EXCEPT
 TABLE aset) AS b_minus_a;
 END;
+
 -- Test to detect any new columns added to pg_stats_ext_exprs.  If any columns
 -- are added, we may need to update pg_stats_ext_exprs_flat() and the facilities
 -- we are testing.
@@ -241,6 +247,7 @@ FROM
 WHERE
     attrelid = 'pg_catalog.pg_stats_ext_exprs'::regclass
     AND attnum > 0;
+
 -- Create a view that is used purely for the type based on pg_stats_ext_exprs.
 CREATE VIEW stats_import.pg_stats_ext_exprs_flat_t AS
 SELECT
@@ -262,6 +269,7 @@ FROM
     pg_stats_ext_exprs AS n
 WHERE
     FALSE;
+
 -- Function to retrieve data used for diff comparisons between two
 -- relations based on the contents of pg_stats_ext_exprs.
 CREATE FUNCTION stats_import.pg_stats_ext_exprs_flat (p_statname text)
@@ -288,6 +296,7 @@ BEGIN ATOMIC
         n.statistics_schemaname = 'stats_import'
         AND n.statistics_name = p_statname;
 END;
+
 -- Comparison function for pg_stats_ext_exprs.  The two relations defined by
 -- the function caller are compared.
 CREATE FUNCTION stats_import.pg_stats_ext_exprs_get_difference (a text, b text)
@@ -321,6 +330,7 @@ FROM (TABLE bset
 EXCEPT
 TABLE aset) AS b_minus_a;
 END;
+
 --
 -- Schema setup.
 --
@@ -331,6 +341,7 @@ CREATE TYPE stats_import.complex_type AS (
     d date,
     e jsonb
 );
+
 CREATE TABLE stats_import.test (
     id integer PRIMARY KEY,
     name text,
@@ -341,6 +352,7 @@ CREATE TABLE stats_import.test (
 WITH (
     autovacuum_enabled = FALSE
 );
+
 CREATE TABLE stats_import.test_mr (
     id integer PRIMARY KEY,
     name text,
@@ -349,11 +361,14 @@ CREATE TABLE stats_import.test_mr (
 WITH (
     autovacuum_enabled = FALSE
 );
+
 SELECT
     pg_catalog.pg_restore_relation_stats ('schemaname', 'stats_import', 'relname', 'test', 'relpages', 18::integer, 'reltuples', 21::real, 'relallvisible', 24::integer, 'relallfrozen', 27::integer);
+
 -- CREATE INDEX on a table with autovac disabled should not overwrite
 -- stats
 CREATE INDEX test_i ON stats_import.test (id);
+
 SELECT
     relname,
     relpages,
@@ -366,32 +381,41 @@ WHERE
     oid = 'stats_import.test'::regclass
 ORDER BY
     relname;
+
 SELECT
     pg_clear_relation_stats ('stats_import', 'test');
+
 --
 -- relstats tests
 --
 -- error: schemaname missing
 SELECT
     pg_catalog.pg_restore_relation_stats ('relname', 'test', 'relpages', 17::integer);
+
 -- error: relname missing
 SELECT
     pg_catalog.pg_restore_relation_stats ('schemaname', 'stats_import', 'relpages', 17::integer);
+
 --- error: schemaname is wrong type
 SELECT
     pg_catalog.pg_restore_relation_stats ('schemaname', 3.6::float, 'relname', 'test', 'relpages', 17::integer);
+
 --- error: relname is wrong type
 SELECT
     pg_catalog.pg_restore_relation_stats ('schemaname', 'stats_import', 'relname', 0::oid, 'relpages', 17::integer);
+
 -- error: relation not found
 SELECT
     pg_catalog.pg_restore_relation_stats ('schemaname', 'stats_import', 'relname', 'nope', 'relpages', 17::integer);
+
 -- error: odd number of variadic arguments cannot be pairs
 SELECT
     pg_restore_relation_stats ('schemaname', 'stats_import', 'relname', 'test', 'relallvisible');
+
 -- error: argument name is NULL
 SELECT
     pg_restore_relation_stats ('schemaname', 'stats_import', 'relname', 'test', NULL, '17'::integer);
+
 -- starting stats
 SELECT
     relpages,
@@ -402,6 +426,7 @@ FROM
     pg_class
 WHERE
     oid = 'stats_import.test_i'::regclass;
+
 -- regular indexes have special case locking rules
 BEGIN;
 SELECT

@@ -735,9 +735,7 @@ BEGIN
         rngfunc
     WHERE
         rngfuncid = $1;
-
-RETURN rngfuncint;
-
+    RETURN rngfuncint;
 END;
 '
 LANGUAGE plpgsql;
@@ -796,9 +794,7 @@ BEGIN
         rngfunc
     WHERE
         rngfuncid = $1;
-
-RETURN rngfunctup;
-
+    RETURN rngfunctup;
 END;
 '
 LANGUAGE plpgsql;
@@ -952,9 +948,7 @@ BEGIN
     FOR i IN $1..$2 LOOP
         RETURN NEXT (i,
             nextval(''rngfunc_rescan_seq2''));
-
-END LOOP;
-
+    END LOOP;
 END;
 '
 LANGUAGE plpgsql;

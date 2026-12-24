@@ -401,7 +401,7 @@ DECLARE
     x arrdomain;
 BEGIN
     x := ARRAY[$1, $2];
-RETURN x;
+    RETURN x;
 END;
 '
 LANGUAGE plpgsql

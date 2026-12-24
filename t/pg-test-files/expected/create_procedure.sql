@@ -59,42 +59,53 @@ BEGIN ATOMIC
     INSERT INTO cp_test
         VALUES (1, x);
 END;
+
 \df ptest1s
 SELECT
     pg_get_functiondef('ptest1s'::regproc);
+
 CALL ptest1s ('b');
+
 SELECT
     *
 FROM
     cp_test
 ORDER BY
     b COLLATE "C";
+
 -- utility functions currently not supported here
 CREATE PROCEDURE ptestx ()
 LANGUAGE SQL
 BEGIN ATOMIC
-    CREATE TABLE x (a int);
+    CREATE TABLE x (a int );
 END;
+
 CREATE PROCEDURE ptest2 ()
 LANGUAGE SQL
 AS $$
     SELECT
         5;
 $$;
+
 CALL ptest2 ();
+
 -- nested CALL
 TRUNCATE cp_test;
+
 CREATE PROCEDURE ptest3 (y text)
 LANGUAGE SQL
 AS $$
     CALL ptest1 (y);
     CALL ptest1 ($1);
 $$;
+
 CALL ptest3 ('b');
+
 SELECT
     *
 FROM
     cp_test;
+
 -- output arguments
 CREATE PROCEDURE ptest4a (INOUT a int, INOUT b int)
 LANGUAGE SQL
@@ -103,13 +114,16 @@ AS $$
         1,
         2;
 $$;
+
 CALL ptest4a (NULL, NULL);
+
 CREATE PROCEDURE ptest4b (INOUT b int, INOUT a int)
 LANGUAGE SQL
 AS $$
     CALL ptest4a (a, b);
     -- error, not supported
 $$;
+
 -- we used to get confused by a single output argument that is composite
 CREATE PROCEDURE ptest4c (INOUT comp int8_tbl)
 LANGUAGE SQL
@@ -118,8 +132,11 @@ AS $$
         ROW (1,
             2);
 $$;
+
 CALL ptest4c (NULL);
+
 DROP PROCEDURE ptest4a, ptest4c;
+
 -- named and default parameters
 CREATE OR REPLACE PROCEDURE ptest5 (a int, b text, c int DEFAULT 100)
 LANGUAGE SQL
@@ -129,15 +146,22 @@ AS $$
     INSERT INTO cp_test
         VALUES (c, b);
 $$;
+
 TRUNCATE cp_test;
+
 CALL ptest5 (10, 'Hello', 20);
+
 CALL ptest5 (10, 'Hello');
+
 CALL ptest5 (10, b => 'Hello');
+
 CALL ptest5 (b => 'Hello', a => 10);
+
 SELECT
     *
 FROM
     cp_test;
+
 -- polymorphic types
 CREATE PROCEDURE ptest6 (a int, b anyelement)
 LANGUAGE SQL
@@ -145,7 +169,9 @@ AS $$
     SELECT
         NULL::int;
 $$;
+
 CALL ptest6 (1, 2);
+
 CREATE PROCEDURE ptest6a (INOUT a anyelement, out b anyelement)
 LANGUAGE SQL
 AS $$
@@ -153,8 +179,11 @@ AS $$
         $1,
         $1;
 $$;
+
 CALL ptest6a (1, NULL);
+
 CALL ptest6a (1.1, NULL);
+
 CREATE PROCEDURE ptest6b (a anyelement, out b anyelement, out c anyarray)
 LANGUAGE SQL
 AS $$
@@ -162,8 +191,11 @@ AS $$
         $1,
         ARRAY[$1];
 $$;
+
 CALL ptest6b (1, NULL, NULL);
+
 CALL ptest6b (1.1, NULL, NULL);
+
 CREATE PROCEDURE ptest6c (INOUT a anyelement, INOUT b anyelement)
 LANGUAGE SQL
 AS $$
@@ -171,8 +203,11 @@ AS $$
         $1,
         1;
 $$;
+
 CALL ptest6c (1, NULL);
+
 CALL ptest6c (1.1, NULL);
+
 -- fails before v13
 -- collation assignment
 CREATE PROCEDURE ptest7 (a text, b text)
@@ -181,15 +216,20 @@ AS $$
     SELECT
         a = b;
 $$;
+
 CALL ptest7 (least ('a', 'b'), 'a');
+
 -- empty body
 CREATE PROCEDURE ptest8 (x text)
 BEGIN ATOMIC
 END;
-    \df ptest8
-    SELECT
-        pg_get_functiondef('ptest8'::regproc);
+
+\df ptest8
+SELECT
+    pg_get_functiondef('ptest8'::regproc);
+
 CALL ptest8 ('');
+
 -- OUT parameters
 CREATE PROCEDURE ptest9 (OUT a int)
 LANGUAGE SQL
@@ -199,13 +239,17 @@ AS $$
         SELECT
             1;
 $$;
+
 -- standard way to do a call:
 CALL ptest9 (NULL);
+
 -- you can write an expression, but it's not evaluated
 CALL ptest9 (1 / 0);
+
 -- no error
 -- ... and it had better match the type of the parameter
 CALL ptest9 (1. / 0.);
+
 -- error
 -- check named-parameter matching
 CREATE PROCEDURE ptest10 (OUT a int, IN b int, IN c int)
@@ -214,18 +258,26 @@ AS $$
     SELECT
         b - c
 $$;
+
 CALL ptest10 (NULL, 7, 4);
+
 CALL ptest10 (a => NULL, b => 8, c => 2);
+
 CALL ptest10 (NULL, 7, c => 2);
+
 CALL ptest10 (NULL, c => 4, b => 11);
+
 CALL ptest10 (b => 8, c => 2, a => 0);
+
 CREATE PROCEDURE ptest11 (a OUT int, VARIADIC b int[])
 LANGUAGE SQL
 AS $$
     SELECT
         b[1] + b[2]
 $$;
+
 CALL ptest11 (NULL, 11, 12, 13);
+
 -- check resolution of ambiguous DROP commands
 CREATE PROCEDURE ptest10 (IN a int, IN b int, IN c int)
 LANGUAGE SQL
@@ -233,10 +285,13 @@ AS $$
     SELECT
         a + b - c
 $$;
+
 \df ptest10
 DROP PROCEDURE ptest10;
+
 -- fail
 DROP PROCEDURE ptest10 (int, int, int);
+
 -- fail
 BEGIN;
 DROP PROCEDURE ptest10 (out int, int, int);

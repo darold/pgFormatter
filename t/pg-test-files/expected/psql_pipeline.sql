@@ -147,28 +147,22 @@ SELECT
 INSERT INTO psql_pipeline
     VALUES ($1) \bind 1 \sendpipeline
 
-BEGIN
-    \bind \sendpipeline
-    INSERT INTO psql_pipeline
-        VALUES ($1) \bind 2 \sendpipeline
-
+BEGIN \bind \sendpipeline
+INSERT INTO psql_pipeline
+    VALUES ($1) \bind 2 \sendpipeline
 ROLLBACK \bind \sendpipeline
 
 \endpipeline
 -- Multiple explicit transactions
 \startpipeline
-BEGIN
-    \bind \sendpipeline
-    INSERT INTO psql_pipeline
-        VALUES ($1) \bind 1 \sendpipeline
-
+BEGIN \bind \sendpipeline
+INSERT INTO psql_pipeline
+    VALUES ($1) \bind 1 \sendpipeline
 ROLLBACK \bind \sendpipeline
 
-BEGIN
-    \bind \sendpipeline
-    INSERT INTO psql_pipeline
-        VALUES ($1) \bind 1 \sendpipeline
-
+BEGIN \bind \sendpipeline
+INSERT INTO psql_pipeline
+    VALUES ($1) \bind 1 \sendpipeline
 COMMIT \bind \sendpipeline
 
 \endpipeline
@@ -356,11 +350,9 @@ SELECT
 -- An explicit transaction with an error needs to be rollbacked after
 -- the pipeline.
 \startpipeline
-BEGIN
-    \bind \sendpipeline
-    INSERT INTO psql_pipeline
-        VALUES ($1) \bind 1 \sendpipeline
-
+BEGIN \bind \sendpipeline
+INSERT INTO psql_pipeline
+    VALUES ($1) \bind 1 \sendpipeline
 ROLLBACK \bind \sendpipeline
 
 \endpipeline
