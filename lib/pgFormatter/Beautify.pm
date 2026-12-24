@@ -268,9 +268,9 @@ sub query {
 
 	# Replace any COMMENT constant between single quote
 	while ( $self->{'query'} =~
-		s/IS\s+([EU]*'(?:[^;]*)')\s*;/IS TEXTVALUE$self->{idx_code}E;/is )
+		s/(IS\s+)([EU]*'(?:[^;]*)')(\s*;)/$1TEXTVALUE$self->{idx_code}E$3/is )
 	{
-		$self->{dynamic_code}{ $self->{idx_code} } = $1;
+		$self->{dynamic_code}{ $self->{idx_code} } = $2;
 		$self->{dynamic_code}{ $self->{idx_code} } =~
 s/([\n\r])\s+([EU]*'(?:[^']*)')/$1 . ($self->{ 'space' } x $self->{ 'spaces' }) . $2/gsei;
 		$self->{idx_code}++;
@@ -619,6 +619,10 @@ s/CODEPART[B]*(\d+)CODEPART[B]*/$self->{ 'placeholder_values' }[$1]/igs;
 	#$self->{'content'} =~ s/PGFALIAS(\d+)/$self->{ 'alias_constant' }{$1}/gs;
 
 	1 while ( $self->{'content'} =~ s/AAKEYWCONST(\d+)AA/delete $self->{'keyword_constant'}{$1}/gse );
+
+	# The text of a COMMENT is hidden before the string or the code around it,
+	# its placeholder is only visible now that this string or code is restored
+	$self->_restore_dynamic_code( \$self->{'content'} );
 
 	$self->{'content'} =~ s/PGFALIAS(\d+)/$self->{ 'alias_constant' }{$1}/gs;
 
@@ -8016,8 +8020,8 @@ sub _remove_dynamic_code {
 	}
 
 	# Replace any COMMENT constant between single quote
-	while ( $$str =~ s/IS\s+('(?:.*?)')\s*;/IS TEXTVALUE$self->{idx_code}E;/s ) {
-		$self->{dynamic_code}{ $self->{idx_code} } = $1;
+	while ( $$str =~ s/(IS\s+)('(?:.*?)')(\s*;)/$1TEXTVALUE$self->{idx_code}E$3/s ) {
+		$self->{dynamic_code}{ $self->{idx_code} } = $2;
 		$self->{idx_code}++;
 	}
 
@@ -8040,8 +8044,8 @@ that was removed by the _remove_dynamic_code() method.
 sub _restore_dynamic_code {
 	my ( $self, $str ) = @_;
 
-	$$str =~ s/TEXTVALUE(\d+)E/$self->{dynamic_code}{$1}/gs;
-
+	# A hidden code can itself contain the placeholder of a text hidden before
+	1 while ( $$str =~ s/TEXTVALUE(\d+)E/delete $self->{dynamic_code}{$1}/gse );
 }
 
 =head2 _quote_operator
