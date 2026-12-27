@@ -295,6 +295,25 @@ s/([\n\r])\s+([EU]*'(?:[^']*)')/$1 . ($self->{ 'space' } x $self->{ 'spaces' }) 
 	# Replace any '''' by PGFESCQ1PGFESCQ1
 	while ( $self->{'query'} =~ s/([^'])''''([^'])/$1PGFESCQ1PGFESCQ1$2/s ) { }
 
+	# Replace the '' left in the complete strings, like '''a''', by PGFESCQ1.
+	# The strings are read from left to right, the replacements below can not
+	# tell the end of a string from the start of the next one. Hide the quotes
+	# of the dollar quoted constants on a single line, they are restored with
+	# the ones of the comments. A code body, after AS or DO, is searched.
+	$self->{'query'} =~ s{(
+			  --[^\n]*
+			| /\*.*?\*/
+			| "[^"]*"
+			| \b(?:AS|DO|DO\s+LANGUAGE\s+\w+)\s+\$(?!\d)\w*\$
+			| (?<![\w\$])(\$(?!\d)\w*\$)[^\n]*?\2
+			| '(?>[^']+|'')*'
+		)}{
+			my $str = $1;
+			$str =~ s/(?<=.)''(?=.)/PGFESCQ1/gs if ( $str =~ m/^'.+'$/s );
+			$str =~ s/'/SNGLQUOTE/g if ( $str =~ m/^\$/ );
+			$str;
+		}gisex;
+
 	# Replace any '...''' by '.*PGFESCQ1'
 	while ( $self->{'query'} =~ s/([^']'[^']+)''('[^'])/$1PGFESCQ1$2/s ) { }
 
@@ -1086,7 +1105,7 @@ sub tokenize_sql {
 		|
 		AAKEYWCONST\d+AA             # preserved constants
 		|
-		U&(?:AAKEYWCONST\d+AA|$dquoted)   # Unicode escape string or identifier, U&'...' or U&"..."
+		U&(?:AAKEYWCONST\d+AA|(?:PGFESCQ1)+|TEXTVALUE\d+E|'[^']*'|$dquoted)   # Unicode escape string or identifier, U&'...' or U&"..."
 		|
 		\/\/			# mysql delimiter ( $$ is handled later with PG code delimiters )
 		|
@@ -1157,7 +1176,7 @@ sub tokenize_sql {
 		|
 		`(?>(?:(?>[^`\\]+)|``|\\.)*)+` # anything inside backticks quotes, ungreedy
 		|
-		[EB]*'[^']*' # anything inside single quotes, ungreedy.
+		[EBNX]*'[^']*' # anything inside single quotes, ungreedy.
 		|
 		/\*[\ \t\r\n\S]*?\*/      # C style comments
 		|
