@@ -5888,7 +5888,8 @@ sub _add_token {
 	#     inside quotes like "my.col" is preserved),
 	#   - NEW/OLD record references in trigger/function/rule code are left to
 	#     the keyword handler above,
-	#   - internal placeholders used by the beautifier are left untouched.
+	#   - internal placeholders used by the beautifier are left untouched,
+	#   - strings, COPY data and psql meta-commands are left untouched.
 	# Keywords, functions, data types, constants and comments have already
 	# been handled above and are excluded here.
 	if (
@@ -5899,6 +5900,7 @@ sub _add_token {
 		and !$tk_is_type
 		and !$self->_is_constant($token)
 		and !$self->_is_comment($token)
+		and $token !~ /['\n]|^\\/
 	  )
 	{
 		my $in_body =
@@ -5906,16 +5908,18 @@ sub _add_token {
 		  || $self->{'_fct_code_delimiter'}
 		  || $self->{'_is_in_rule'};
  
-		my @parts = split( /\./, $token, -1 );
+		# split on the dots out of the double quotes
+		my @parts = split( /\.(?=(?:[^"]*"[^"]*")*[^"]*\z)/, $token, -1 );
 		for ( my $i = 0 ; $i <= $#parts ; $i++ ) {
 			my $p = $parts[$i];
  
 			# only bare identifier components are changed; quoted parts and
-			# internal placeholders are reassembled verbatim
+			# internal placeholders, even with a prefix like in E'...', are
+			# reassembled verbatim
 			next
 			  unless ( $p =~ /\A[^\W\d][\w\$]*\z/
 				and $p !~
- /\A(?:AAKEYWCONST\d+AA|PGF(?:ALIAS\d+|QIDENT\d+|DLM|ESCQ[12]|BSLHQ))\z/ );
+ /AAKEYWCONST\d+AA|TEXTVALUE\d+E|CODEPARTB?\d+CODEPART|PGF(?:ALIAS\d+|QIDENT\d+|DLM|ESCQ[12]|BSLHQ)/ );
  
 			# a leading NEW/OLD record reference in trigger/function/rule code
 			# stays under keyword-case control
