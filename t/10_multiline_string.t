@@ -39,4 +39,20 @@ like( format_sql("SELECT ((a)), 'x\n((b))' FROM t;\n"), qr/^    \(a\),$/m, 'coll
 like( format_sql("CREATE FUNCTION f() RETURNS bigint AS 'SELECT count((a)) FROM t' LANGUAGE sql;\n"),
 	qr/count\(a\)/, 'collapsed in the code of a function between single quotes' );
 
+# The text of a string must not be wrapped like a comment.
+sub wrap_sql
+{
+	my $beautifier = pgFormatter::Beautify->new( 'wrap_limit' => 40 );
+	$beautifier->query(shift);
+	$beautifier->beautify();
+	$beautifier->wrap_lines(1);
+	return $beautifier->content();
+}
+my $long = 'it explains all of the available options';
+foreach my $str ( "'a\nsee -- $long'", "'a\n-- b\n\n\nc'", "'a\n/* b */\n\n\nc'", "E'it\\'s\nsee -- $long'" ) {
+	like( wrap_sql("SELECT $str, b FROM t;\n"), qr/\Q$str\E/, 'string with the start of a comment is not wrapped' );
+}
+like( wrap_sql("SELECT 'a\n-- b'; -- note, $long\n"),
+	qr/'a\n-- b';\n\n-- note, it explains all of the available\n-- options\n/, 'comment after a string is wrapped' );
+
 done_testing();
