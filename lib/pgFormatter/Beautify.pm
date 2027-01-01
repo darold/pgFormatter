@@ -3431,88 +3431,26 @@ sub beautify {
 		# entering a BLOCK section store the current indentation level
 		####
 		if ( uc($token) eq 'DECLARE' and $self->{'_is_in_create_function'} ) {
-			$self->{'_is_in_block'}     = -1;
-			$self->{'_is_in_bare_block'} = 0;
-			$self->{'_is_in_exception'} = 0;
-			$self->{'_is_in_declare'}   = 1;
-			$self->_reset_level( $token, $last );
-			$self->_new_line( $token, $last );
-			$self->_add_token($token);
-			$self->_new_line( $token, $last );
-			$self->_over( $token, $last );
-			$last = $self->_set_last( $token, $last );
-			$self->{'_is_in_create_function'} = 0;
-			next;
+			next if ( $self->_plpgsql_declare( $token, \$last ) );
 		}
 		elsif ( uc($token) eq 'ATOMIC' ) {
-			$self->_add_token($token);
-			$last = $self->_set_last( $token, $last );
-			$self->_new_line( $token, $last );
-			$self->_over( $token, $last );
-			$self->{'_is_in_block'}++;
-			$self->{'_is_in_bare_block'} = 1
-			  if ( !$self->{'_fct_code_delimiter'} );
-
-			# Store current indent position to print END at the right level
-			$self->_push_level( $self->{'_level'}, $token, $last );
-			next;
+			next if ( $self->_plpgsql_atomic( $token, \$last ) );
 		}
 		elsif ( uc($token) eq 'BEGIN' ) {
-			$self->{'_is_in_declare'} = 0;
-			if ( $self->{'_is_in_block'} == -1 ) {
-				$self->_reset_level( $token, $last );
-			}
-			$self->_new_line( $token, $last );
-			$self->_add_token($token);
-			if ( defined $self->_next_token
-				&& $self->_next_token !~
-				/^(WORK|TRANSACTION|TRAN|ISOLATION|READ|NOT|DEFERRABLE|ATOMIC|;|\\.*)$/is )
-			{
-				$self->_new_line( $token, $last );
-				$self->_over( $token, $last );
-				$self->{'_is_in_block'}++;
-
-				# A BEGIN ... END block of code outside a function body,
-				# like a BEGIN ATOMIC body or a block written alone.
-				$self->{'_is_in_bare_block'} = 1
-				  if ( !$self->{'_fct_code_delimiter'} );
-
-				# Store current indent position to print END at the right level
-				$self->_push_level( $self->{'_level'}, $token, $last );
-			}
-			$self->{'_is_in_work'}++
-			  if ( !$self->{'no_grouping'}
-				and defined $self->_next_token
-				&& $self->_next_token =~
-				/^(WORK|TRANSACTION|TRAN|ISOLATION|READ|NOT|DEFERRABLE|;|\\.*)$/is );
-			$last = $self->_set_last( $token, $last );
-			next;
+			next if ( $self->_plpgsql_begin( $token, \$last ) );
 		}
 		elsif ( $token =~ /^(COMMIT|ROLLBACK)$/i
 			and ( not defined $last or uc($last) ne 'ON' )
 			and !$self->{'_is_in_procedure'} )
 		{
-			$self->{'_is_in_work'}            = 0;
-			$self->{'_is_in_declare'}         = 0;
-			$self->{'_is_in_create_function'} = 0;
-			$self->_new_line( $token, $last );
-			$self->_set_level( $self->_pop_level( $token, $last ),
-				$token, $last );
-			$self->_add_token($token);
-			$last = $self->_set_last( $token, $last );
-			@{ $self->{'_begin_level'} } = ();
-			next;
+			next if ( $self->_plpgsql_end_transaction( $token, \$last ) );
 		}
 		elsif ( $token =~ /^(COMMIT|ROLLBACK)$/i
 			and defined $self->_next_token
 			and $self->_next_token eq ';'
 			and $self->{'_is_in_procedure'} )
 		{
-			$self->_new_line( $token, $last );
-			$self->_add_token($token);
-			$last = $self->_set_last( $token, $last );
-			@{ $self->{'_begin_level'} } = ();
-			next;
+			next if ( $self->_plpgsql_commit_in_procedure( $token, \$last ) );
 		}
 		# FETCH and MOVE statements: at the start of the input, after the
 		# end of a statement or at the start of a block of plpgsql code.
@@ -4813,187 +4751,19 @@ sub beautify {
 		elsif ($token =~ /^(?:IF|LOOP)$/i
 			&& $self->{'_current_sql_stmt'} ne 'GRANT' )
 		{
-			# WHILE/FOR condition ending with a parenthesis: the closing
-			# parenthesis doesn't restore the level before a LOOP so go
-			# back to the level of the WHILE/FOR statement.
-			my $level_restored = 0;
-			if (    uc($token) eq 'LOOP'
-				and $last eq ')'
-				and $self->{'_is_in_block'} > -1
-				and $#{ $self->{'_is_in_case'} } < 0
-				and $#{ $self->{'_level_stack'} } >= 0
-				and $self->{'_level'} > $self->{'_level_stack'}[-1] )
-			{
-				$self->_set_level( $self->{'_level_stack'}[-1], $token, $last );
-				$level_restored = 1;
-			}
-			if ( $self->{'_is_in_join'} ) {
-				$self->{'_is_in_join'} = 0;
-				$self->_back( $token, $last ) if ( !$level_restored );
-				$self->_add_token($token);
-			}
-			else {
-				$self->_add_token($token);
-			}
-			$self->{'no_break'} = 0;
-			if ( defined $self->_next_token
-				and ( $self->_next_token !~ /^(EXISTS|;)$/i
-					or ( uc($self->_next_token) eq 'EXISTS'
-						and defined $self->{'_tokens'}->[1]
-						and $self->{'_tokens'}->[1] eq '(' ) ) )
-			{
-				if (   uc( $self->_next_token ) ne 'NOT'
-					|| !defined $self->{'_tokens'}->[1]
-					|| uc( $self->{'_tokens'}->[1] ) ne 'EXISTS'
-					|| ( defined $self->{'_tokens'}->[2]
-						and $self->{'_tokens'}->[2] eq '(' ) )
-				{
-					# FOR ... IN EXECUTE ... USING ... LOOP
-					$self->_drop_using_level( $token, $last )
-					  if ( uc($token) eq 'LOOP' );
-					$self->_new_line( $token, $last )
-					  if ( uc($token) eq 'LOOP' );
-					$self->_over( $token, $last );
-					$self->_push_level( $self->{'_level'}, $token, $last );
-					if ( uc($token) eq 'IF' ) {
-						$self->{'_is_in_if'} = 1;
-					}
-				}
-			}
+			next if ( $self->_plpgsql_if_loop( $token, \$last ) );
 		}
 
 		elsif ( uc($token) eq 'THEN' ) {
-			$self->_add_token($token);
-			$self->_new_line( $token, $last )
-			  if ( !$self->{'compact_clause_body'}
-				or $#{ $self->{'_is_in_case'} } < 0 );
-			$self->_set_level( $self->{'_level_stack'}[-1], $token, $last )
-			  if (  $self->{'_is_in_if'}
-				and $#{ $self->{'_level_stack'} } >= 0 );
-			if ( $#{ $self->{'_is_in_case'} } >= 0
-				&& defined $self->_next_token()
-				and $self->_next_token() !~ /^(\(|RAISE)$/i )
-			{
-				$self->_set_level( $self->{'_level_stack'}[-1], $token, $last )
-				  if ( $#{ $self->{'_level_stack'} } >= 0 );
-				$self->_over( $token, $last );
-			}
-			if ( $#{ $self->{'_is_in_case'} } >= 0
-				&& defined $self->_next_token()
-				and $self->_next_token() eq '('
-				and defined $self->{'_tokens'}[1]
-				and $self->{'_tokens'}[1] !~ /^(SELECT|CASE)$/i )
-			{
-				$self->_set_level( $self->{'_level_stack'}[-1], $token, $last )
-				  if ( $#{ $self->{'_level_stack'} } >= 0 );
-				$self->_over( $token, $last );
-			}
-			$self->{'_is_in_if'} = 0;
+			next if ( $self->_plpgsql_then( $token, \$last ) );
 		}
 
 		elsif ( $token =~ /^(?:ELSE|ELSIF)$/i ) {
-			if ( $#{ $self->{'_is_in_case'} } < 0 ) {
-				$self->_back( $token, $last );
-			}
-			else {
-				$self->_set_level( $self->{'_is_in_case'}[-1], $token, $last );
-			}
-			$self->_new_line( $token, $last );
-			$self->_add_token($token);
-			$self->_new_line( $token, $last ) if ( uc($token) ne 'ELSIF' );
-			$self->_over( $token, $last );
+			next if ( $self->_plpgsql_else( $token, \$last ) );
 		}
 
 		elsif ( $token =~ /^(?:END)$/i ) {
-			$self->{'_first_when_in_case'} = 0;
-			if ( $#{ $self->{'_is_in_case'} } >= 0 ) {
-				pop( @{ $self->{'_is_in_case'} } );
-				$self->_back( $token, $last );
-				$self->_set_level( $self->_pop_level( $token, $last ),
-					$token, $last );
-				if (  !$self->{'_is_in_create_function'}
-					or !defined $self->_next_token
-					or $self->_next_token eq ';' )
-				{
-					$self->_new_line( $token, $last );
-					$self->_add_token($token);
-					$last = $self->_set_last( $token, $last );
-					next;
-				}
-			}
-
-# When we are not in a function code block (0 is the main begin/end block of a function)
-			elsif ( $self->{'_is_in_block'} == -1 && $last ne ',' ) {
-
-	  # END is closing a create function statement so reset position to begining
-				if ( defined $self->_next_token() and $self->_next_token !~
-					/^(IF|LOOP|CASE|INTO|FROM|END|ELSE|AND|OR|WHEN|AS|,)$/i )
-				{
-					$self->_reset_level( $token, $last );
-				}
-				else {
-					# otherwise back to last level stored at CASE keyword
-					$self->_set_level( $self->_pop_level( $token, $last ),
-						$token, $last );
-				}
-			}
-
-			# We reach the last end of the code
-			elsif ( $self->{'_is_in_block'} > -1
-				and defined $self->_next_token
-				and $self->_next_token =~ /^(;|\$.*\$)$/
-				and !$self->{'_is_in_exception'} )
-			{
-				if ( $self->{'_is_in_block'} == 0 ) {
-					$self->_reset_level( $token, $last );
-					if ( $self->{'_is_in_bare_block'}
-						and !$self->{'_fct_code_delimiter'} )
-					{
-						$self->{'_is_in_block'}           = -1;
-						$self->{'_is_in_bare_block'}      = 0;
-						$self->{'_is_in_create_function'} = 0;
-						$self->{'_language_sql'}          = 0;
-					}
-				}
-				else {
-					$self->_set_level( $self->_pop_level( $token, $last ) - 1,
-						$token, $last );
-					$self->{'_is_in_block'}--;
-				}
-			}
-
-			# We are in code block
-			elsif ( $last ne ',' ) {
-
-			   # decrease the block level if this is a END closing a BEGIN block
-				if ( defined $self->_next_token and $self->_next_token !~
-					/^(IF|LOOP|CASE|INTO|FROM|END|ELSE|AND|OR|WHEN|AS|,)$/i )
-				{
-					$self->{'_is_in_block'}--;
-				}
-
-				# Go back to level stored with IF/LOOP/BEGIN/EXCEPTION block
-				if ( $self->{'_is_in_block'} > -1 ) {
-					$self->_set_level( $self->_pop_level( $token, $last ),
-						$token, $last );
-				}
-				else {
-					$self->_reset_level( $token, $last );
-				}
-			}
-			if ( defined $self->_next_token() and $self->_next_token eq ';' ) {
-				$self->_set_level( pop( @{ $self->{'_begin_level'} } ),
-					$token, $last );
-			}
-			elsif (!$self->{'_is_in_exception'} and defined $self->_next_token()
-				and $self->_next_token !~ /^(AS|CASE|FROM|,)$/i )
-			{
-				$self->_back( $token, $last )
-				  if ( $self->_next_token =~
-					/^(IF|LOOP|CASE|INTO|FROM|END|ELSE|AND|OR|WHEN|AS|,)$/i );
-			}
-			$self->_new_line( $token, $last );
-			$self->_add_token($token);
+			next if ( $self->_plpgsql_end( $token, \$last ) );
 		}
 
 		elsif ( $token =~ /^(?:END::[^\s]+)$/i
@@ -5636,6 +5406,376 @@ sub beautify {
 
 	return;
 }
+
+=head2 _plpgsql_declare
+
+Format the DECLARE keyword of the code of a function.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _plpgsql_declare {
+	my ( $self, $token, $last ) = @_;
+
+	$self->{'_is_in_block'}     = -1;
+	$self->{'_is_in_bare_block'} = 0;
+	$self->{'_is_in_exception'} = 0;
+	$self->{'_is_in_declare'}   = 1;
+	$self->_reset_level( $token, $$last );
+	$self->_new_line( $token, $$last );
+	$self->_add_token($token);
+	$self->_new_line( $token, $$last );
+	$self->_over( $token, $$last );
+	$$last = $self->_set_last( $token, $$last );
+	$self->{'_is_in_create_function'} = 0;
+	return 1;
+}
+
+=head2 _plpgsql_atomic
+
+Format the ATOMIC keyword of a BEGIN ATOMIC function body.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _plpgsql_atomic {
+	my ( $self, $token, $last ) = @_;
+
+	$self->_add_token($token);
+	$$last = $self->_set_last( $token, $$last );
+	$self->_new_line( $token, $$last );
+	$self->_over( $token, $$last );
+	$self->{'_is_in_block'}++;
+	$self->{'_is_in_bare_block'} = 1
+	  if ( !$self->{'_fct_code_delimiter'} );
+
+	# Store current indent position to print END at the right level
+	$self->_push_level( $self->{'_level'}, $token, $$last );
+	return 1;
+}
+
+=head2 _plpgsql_begin
+
+Format the BEGIN keyword, start of a block of code or of a transaction.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _plpgsql_begin {
+	my ( $self, $token, $last ) = @_;
+
+	$self->{'_is_in_declare'} = 0;
+	if ( $self->{'_is_in_block'} == -1 ) {
+		$self->_reset_level( $token, $$last );
+	}
+	$self->_new_line( $token, $$last );
+	$self->_add_token($token);
+	if ( defined $self->_next_token
+		&& $self->_next_token !~
+		/^(WORK|TRANSACTION|TRAN|ISOLATION|READ|NOT|DEFERRABLE|ATOMIC|;|\\.*)$/is )
+	{
+		$self->_new_line( $token, $$last );
+		$self->_over( $token, $$last );
+		$self->{'_is_in_block'}++;
+
+		# A BEGIN ... END block of code outside a function body,
+		# like a BEGIN ATOMIC body or a block written alone.
+		$self->{'_is_in_bare_block'} = 1
+		  if ( !$self->{'_fct_code_delimiter'} );
+
+		# Store current indent position to print END at the right level
+		$self->_push_level( $self->{'_level'}, $token, $$last );
+	}
+	$self->{'_is_in_work'}++
+	  if ( !$self->{'no_grouping'}
+		and defined $self->_next_token
+		&& $self->_next_token =~
+		/^(WORK|TRANSACTION|TRAN|ISOLATION|READ|NOT|DEFERRABLE|;|\\.*)$/is );
+	$$last = $self->_set_last( $token, $$last );
+	return 1;
+}
+
+=head2 _plpgsql_end_transaction
+
+Format COMMIT or ROLLBACK ending a transaction outside a procedure.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _plpgsql_end_transaction {
+	my ( $self, $token, $last ) = @_;
+
+	$self->{'_is_in_work'}            = 0;
+	$self->{'_is_in_declare'}         = 0;
+	$self->{'_is_in_create_function'} = 0;
+	$self->_new_line( $token, $$last );
+	$self->_set_level( $self->_pop_level( $token, $$last ),
+		$token, $$last );
+	$self->_add_token($token);
+	$$last = $self->_set_last( $token, $$last );
+	@{ $self->{'_begin_level'} } = ();
+	return 1;
+}
+
+=head2 _plpgsql_commit_in_procedure
+
+Format COMMIT or ROLLBACK in the code of a procedure.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _plpgsql_commit_in_procedure {
+	my ( $self, $token, $last ) = @_;
+
+	$self->_new_line( $token, $$last );
+	$self->_add_token($token);
+	$$last = $self->_set_last( $token, $$last );
+	@{ $self->{'_begin_level'} } = ();
+	return 1;
+}
+
+=head2 _plpgsql_if_loop
+
+Format the IF and LOOP keywords.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _plpgsql_if_loop {
+	my ( $self, $token, $last ) = @_;
+
+	# WHILE/FOR condition ending with a parenthesis: the closing
+	# parenthesis doesn't restore the level before a LOOP so go
+	# back to the level of the WHILE/FOR statement.
+	my $level_restored = 0;
+	if (    uc($token) eq 'LOOP'
+		and $$last eq ')'
+		and $self->{'_is_in_block'} > -1
+		and $#{ $self->{'_is_in_case'} } < 0
+		and $#{ $self->{'_level_stack'} } >= 0
+		and $self->{'_level'} > $self->{'_level_stack'}[-1] )
+	{
+		$self->_set_level( $self->{'_level_stack'}[-1], $token, $$last );
+		$level_restored = 1;
+	}
+	if ( $self->{'_is_in_join'} ) {
+		$self->{'_is_in_join'} = 0;
+		$self->_back( $token, $$last ) if ( !$level_restored );
+		$self->_add_token($token);
+	}
+	else {
+		$self->_add_token($token);
+	}
+	$self->{'no_break'} = 0;
+	if ( defined $self->_next_token
+		and ( $self->_next_token !~ /^(EXISTS|;)$/i
+			or ( uc($self->_next_token) eq 'EXISTS'
+				and defined $self->{'_tokens'}->[1]
+				and $self->{'_tokens'}->[1] eq '(' ) ) )
+	{
+		if (   uc( $self->_next_token ) ne 'NOT'
+			|| !defined $self->{'_tokens'}->[1]
+			|| uc( $self->{'_tokens'}->[1] ) ne 'EXISTS'
+			|| ( defined $self->{'_tokens'}->[2]
+				and $self->{'_tokens'}->[2] eq '(' ) )
+		{
+			# FOR ... IN EXECUTE ... USING ... LOOP
+			$self->_drop_using_level( $token, $$last )
+			  if ( uc($token) eq 'LOOP' );
+			$self->_new_line( $token, $$last )
+			  if ( uc($token) eq 'LOOP' );
+			$self->_over( $token, $$last );
+			$self->_push_level( $self->{'_level'}, $token, $$last );
+			if ( uc($token) eq 'IF' ) {
+				$self->{'_is_in_if'} = 1;
+			}
+		}
+	}
+	return 0;
+}
+
+=head2 _plpgsql_then
+
+Format the THEN keyword.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _plpgsql_then {
+	my ( $self, $token, $last ) = @_;
+
+	$self->_add_token($token);
+	$self->_new_line( $token, $$last )
+	  if ( !$self->{'compact_clause_body'}
+		or $#{ $self->{'_is_in_case'} } < 0 );
+	$self->_set_level( $self->{'_level_stack'}[-1], $token, $$last )
+	  if (  $self->{'_is_in_if'}
+		and $#{ $self->{'_level_stack'} } >= 0 );
+	if ( $#{ $self->{'_is_in_case'} } >= 0
+		&& defined $self->_next_token()
+		and $self->_next_token() !~ /^(\(|RAISE)$/i )
+	{
+		$self->_set_level( $self->{'_level_stack'}[-1], $token, $$last )
+		  if ( $#{ $self->{'_level_stack'} } >= 0 );
+		$self->_over( $token, $$last );
+	}
+	if ( $#{ $self->{'_is_in_case'} } >= 0
+		&& defined $self->_next_token()
+		and $self->_next_token() eq '('
+		and defined $self->{'_tokens'}[1]
+		and $self->{'_tokens'}[1] !~ /^(SELECT|CASE)$/i )
+	{
+		$self->_set_level( $self->{'_level_stack'}[-1], $token, $$last )
+		  if ( $#{ $self->{'_level_stack'} } >= 0 );
+		$self->_over( $token, $$last );
+	}
+	$self->{'_is_in_if'} = 0;
+	return 0;
+}
+
+=head2 _plpgsql_else
+
+Format the ELSE and ELSIF keywords.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _plpgsql_else {
+	my ( $self, $token, $last ) = @_;
+
+	if ( $#{ $self->{'_is_in_case'} } < 0 ) {
+		$self->_back( $token, $$last );
+	}
+	else {
+		$self->_set_level( $self->{'_is_in_case'}[-1], $token, $$last );
+	}
+	$self->_new_line( $token, $$last );
+	$self->_add_token($token);
+	$self->_new_line( $token, $$last ) if ( uc($token) ne 'ELSIF' );
+	$self->_over( $token, $$last );
+	return 0;
+}
+
+=head2 _plpgsql_end
+
+Format the END keyword of a block, a loop, an IF or a CASE.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _plpgsql_end {
+	my ( $self, $token, $last ) = @_;
+
+	$self->{'_first_when_in_case'} = 0;
+	if ( $#{ $self->{'_is_in_case'} } >= 0 ) {
+		pop( @{ $self->{'_is_in_case'} } );
+		$self->_back( $token, $$last );
+		$self->_set_level( $self->_pop_level( $token, $$last ),
+			$token, $$last );
+		if (  !$self->{'_is_in_create_function'}
+			or !defined $self->_next_token
+			or $self->_next_token eq ';' )
+		{
+			$self->_new_line( $token, $$last );
+			$self->_add_token($token);
+			$$last = $self->_set_last( $token, $$last );
+			return 1;
+		}
+	}
+
+# When we are not in a function code block (0 is the main begin/end block of a function)
+	elsif ( $self->{'_is_in_block'} == -1 && $$last ne ',' ) {
+
+	  # END is closing a create function statement so reset position to begining
+		if ( defined $self->_next_token() and $self->_next_token !~
+			/^(IF|LOOP|CASE|INTO|FROM|END|ELSE|AND|OR|WHEN|AS|,)$/i )
+		{
+			$self->_reset_level( $token, $$last );
+		}
+		else {
+			# otherwise back to last level stored at CASE keyword
+			$self->_set_level( $self->_pop_level( $token, $$last ),
+				$token, $$last );
+		}
+	}
+
+	# We reach the last end of the code
+	elsif ( $self->{'_is_in_block'} > -1
+		and defined $self->_next_token
+		and $self->_next_token =~ /^(;|\$.*\$)$/
+		and !$self->{'_is_in_exception'} )
+	{
+		if ( $self->{'_is_in_block'} == 0 ) {
+			$self->_reset_level( $token, $$last );
+			if ( $self->{'_is_in_bare_block'}
+				and !$self->{'_fct_code_delimiter'} )
+			{
+				$self->{'_is_in_block'}           = -1;
+				$self->{'_is_in_bare_block'}      = 0;
+				$self->{'_is_in_create_function'} = 0;
+				$self->{'_language_sql'}          = 0;
+			}
+		}
+		else {
+			$self->_set_level( $self->_pop_level( $token, $$last ) - 1,
+				$token, $$last );
+			$self->{'_is_in_block'}--;
+		}
+	}
+
+	# We are in code block
+	elsif ( $$last ne ',' ) {
+
+	   # decrease the block level if this is a END closing a BEGIN block
+		if ( defined $self->_next_token and $self->_next_token !~
+			/^(IF|LOOP|CASE|INTO|FROM|END|ELSE|AND|OR|WHEN|AS|,)$/i )
+		{
+			$self->{'_is_in_block'}--;
+		}
+
+		# Go back to level stored with IF/LOOP/BEGIN/EXCEPTION block
+		if ( $self->{'_is_in_block'} > -1 ) {
+			$self->_set_level( $self->_pop_level( $token, $$last ),
+				$token, $$last );
+		}
+		else {
+			$self->_reset_level( $token, $$last );
+		}
+	}
+	if ( defined $self->_next_token() and $self->_next_token eq ';' ) {
+		$self->_set_level( pop( @{ $self->{'_begin_level'} } ),
+			$token, $$last );
+	}
+	elsif (!$self->{'_is_in_exception'} and defined $self->_next_token()
+		and $self->_next_token !~ /^(AS|CASE|FROM|,)$/i )
+	{
+		$self->_back( $token, $$last )
+		  if ( $self->_next_token =~
+			/^(IF|LOOP|CASE|INTO|FROM|END|ELSE|AND|OR|WHEN|AS|,)$/i );
+	}
+	$self->_new_line( $token, $$last );
+	$self->_add_token($token);
+	return 0;
+}
+
 
 sub _lower {
 	my ( $self, $token ) = @_;
