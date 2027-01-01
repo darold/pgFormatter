@@ -1367,7 +1367,7 @@ sub tokenize_sql {
 		(?:COPY\s+(?:[^\s;(]+(?:\s*\([^)]*\))?|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))\s+FROM\s+(?:STDIN|STDOUT)\b[^;]*;.*?^\\\.[\ \t]*$)	# COPY FROM STDIN and its data, up to the \. line
 
 		|
-		[^\s\(,]+\%(?:ROWTYPE|TYPE)      # single line comments
+		[^\s\(,]{1,256}\%(?:ROWTYPE|TYPE)  # single line comments, word length bounded to keep the match linear
 		|
 		(?:\s*--)[\ \t\S]*      # single line comments
 		|
