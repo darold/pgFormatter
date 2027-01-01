@@ -34,6 +34,129 @@ Version 5.11
 =cut
 
 # Version of pgFormatter
+# State of the formatter, see _init_state() and _reset_statement_state().
+# Each variable is set to its default value at each call of beautify(),
+# the variables of scope 'statement' are also reset at the end of each
+# statement. An undefined default value removes the variable, a default
+# value [] sets a new empty array. A variable of the formatter state must
+# be declared here, t/14_state_vars.t checks it.
+our @STATE_VARS = (
+	[ '_level',                      0,      'call' ],
+	[ '_celko_ctx',                  [],     'call' ],
+	[ '_celko_depth',                0,      'call' ],
+	[ '_level_stack',                [],     'call' ],
+	[ '_level_parenthesis',          [],     'call' ],
+	[ '_new_line',                   1,      'call' ],
+	[ '_current_sql_stmt',           '',     'call' ],
+	[ '_current_full_sql_stmt',      '',     'statement' ],
+	[ '_fct_code_delimiter',         '',     'call' ],
+	[ '_language_sql',               0,      'call' ],
+	[ '_first_when_in_case',         0,      'call' ],
+	[ '_is_in_if',                   0,      'statement' ],
+	[ '_is_in_return_query',         0,      'statement' ],
+	[ '_is_in_set',                  0,      'statement' ],
+	[ '_is_in_conversion',           0,      'statement' ],
+	[ '_is_in_case',                 undef,  'call' ],
+	[ '_is_in_where',                0,      'statement' ],
+	[ '_is_in_from',                 0,      'statement' ],
+	[ '_is_in_join',                 0,      'statement' ],
+	[ '_is_in_create',               0,      'statement' ],
+	[ '_is_in_create_table',         0,      'statement' ],
+	[ '_is_in_create_schema',        0,      'statement' ],
+	[ '_is_in_rule',                 0,      'statement' ],
+	[ '_is_in_create_function',      0,      'call' ],
+	[ '_is_in_drop_function',        0,      'statement' ],
+	[ '_is_in_alter',                0,      'statement' ],
+	[ '_is_in_trigger',              0,      'statement' ],
+	[ '_is_in_publication',          0,      'statement' ],
+	[ '_is_in_call',                 0,      'statement' ],
+	[ '_is_in_type',                 0,      'statement' ],
+	[ '_is_in_domain',               0,      'statement' ],
+	[ '_is_in_declare',              0,      'call' ],
+	[ '_is_in_block',                -1,     'call' ],
+	[ '_is_in_bare_block',           0,      'call' ],
+	[ '_is_in_work',                 0,      'call' ],
+	[ '_is_in_function',             0,      'statement' ],
+	[ '_is_in_merge',                0,      'statement' ],
+	[ '_is_in_merge_cte',            0,      'statement' ],
+	[ '_current_function',           '',     'statement' ],
+	[ '_is_in_statistics',           0,      'statement' ],
+	[ '_is_in_cast',                 0,      'statement' ],
+	[ '_is_in_procedure',            0,      'call' ],
+	[ '_is_in_index',                0,      'statement' ],
+	[ '_is_in_with',                 0,      'statement' ],
+	[ '_with_paren_base',            0,      'statement' ],
+	[ '_ctas_paren',                 undef,  'statement' ],
+	[ '_is_in_create_view',          0,      'statement' ],
+	[ '_with_base_level',            0,      'call' ],
+	[ '_is_in_explain',              0,      'statement' ],
+	[ '_is_in_overlaps',             0,      'statement' ],
+	[ '_parenthesis_level',          0,      'statement' ],
+	[ '_parenthesis_function_level', 0,      'statement' ],
+	[ '_has_order_by',               0,      'statement' ],
+	[ '_is_in_order_by',             0,      'statement' ],
+	[ '_has_over_in_join',           0,      'statement' ],
+	[ '_insert_values',              0,      'call' ],
+	[ '_is_in_constraint',           0,      'statement' ],
+	[ '_is_in_distinct',             0,      'statement' ],
+	[ '_is_in_array',                0,      'statement' ],
+	[ '_is_in_filter',               0,      'statement' ],
+	[ '_parenthesis_filter_level',   0,      'statement' ],
+	[ '_is_in_within',               0,      'call' ],
+	[ '_is_in_grouping',             0,      'call' ],
+	[ '_is_in_partition',            0,      'statement' ],
+	[ '_is_in_over',                 0,      'statement' ],
+	[ '_is_in_policy',               0,      'statement' ],
+	[ '_policy_as_using',            0,      'statement' ],
+	[ '_is_in_truncate',             0,      'statement' ],
+	[ '_is_in_using',                0,      'statement' ],
+	[ '_and_level',                  0,      'statement' ],
+	[ '_col_count',                  0,      'statement' ],
+	[ '_is_in_drop',                 0,      'statement' ],
+	[ '_is_in_operator',             0,      'statement' ],
+	[ '_is_in_exception',            0,      'call' ],
+	[ '_is_in_sub_query',            0,      'statement' ],
+	[ '_sub_query_paren',            [],     'statement' ],
+	[ '_is_in_fetch',                0,      'statement' ],
+	[ '_is_in_aggregate',            0,      'statement' ],
+	[ '_is_in_value',                0,      'statement' ],
+	[ '_parenthesis_level_value',    0,      'statement' ],
+	[ '_parenthesis_with_level',     0,      'statement' ],
+	[ '_is_in_returns_table',        0,      'statement' ],
+	[ '_has_limit',                  0,      'statement' ],
+	[ '_not_a_type',                 0,      'statement' ],
+	[ '_last_is_column',             0,      'call' ],
+	[ 'stmt_number',                 1,      'call' ],
+	[ '_is_subquery',                0,      'statement' ],
+	[ '_subquery_stack',             [],     'statement' ],
+	[ '_cte_subquery_base',          0,      'statement' ],
+	[ '_paren_depth',                0,      'statement' ],
+	[ '_subq_fix',                   undef,  'statement' ],
+	[ '_mysql_delimiter',            '',     'call' ],
+	[ '_is_in_generated',            0,      'statement' ],
+	[ '_is_in_between',              0,      'statement' ],
+	[ '_is_in_materialized',         0,      'statement' ],
+	[ '_is_closing_function',        0,      'call' ],
+	[ '_is_in_returning',            0,      'statement' ],
+	[ 'no_break',                    0,      'statement' ],
+	[ '_begin_level',                [],     'call' ],
+	[ '_matching_parens',            [],     'call' ],
+	[ '_jl_depth',                   0,      'call' ],
+	[ '_jl_stack',                   [],     'call' ],
+	[ '_jl_pending_level',           undef,  'call' ],
+	[ '_jl_fix',                     undef,  'call' ],
+	[ '_celko_token',                undef,  'call' ],
+	[ '_eol_required',               undef,  'call' ],
+	[ '_escaped_semicolon',          undef,  'call' ],
+	[ '_jl_prev',                    undef,  'call' ],
+	[ '_paren_state',                undef,  'call' ],
+	[ '_subquery_closing',           undef,  'call' ],
+	[ '_using_stack_idx',            undef,  'call' ],
+	[ '_level_parenthesis_function', undef,  'call' ],
+	[ '_cte_base_level',             undef,  'statement' ],
+	[ '_cte_base_stack',             undef,  'statement' ],
+);
+
 our $VERSION = '5.11';
 
 # Inclusion of code from Perl package SQL::Beautify
@@ -2143,6 +2266,51 @@ sub _set_last {
 	return $token;
 }
 
+=head2 _init_state
+
+Set all the variables of the formatter state declared in @STATE_VARS to
+their default value.
+
+=cut
+
+sub _init_state {
+	my $self = shift;
+
+	foreach my $var (@STATE_VARS) {
+		$self->_set_state_default($var);
+	}
+}
+
+=head2 _reset_statement_state
+
+Reset the variables of the formatter state related to the current
+statement, at the end of the statement.
+
+=cut
+
+sub _reset_statement_state {
+	my $self = shift;
+
+	foreach my $var (@STATE_VARS) {
+		$self->_set_state_default($var) if ( $var->[2] eq 'statement' );
+	}
+}
+
+sub _set_state_default {
+	my ( $self, $var ) = @_;
+
+	my ( $name, $value ) = @$var;
+	if ( !defined $value ) {
+		delete $self->{$name};
+	}
+	elsif ( ref($value) eq 'ARRAY' ) {
+		$self->{$name} = [];
+	}
+	else {
+		$self->{$name} = $value;
+	}
+}
+
 =head2 beautify
 
 Beautify SQL.
@@ -2155,122 +2323,16 @@ Code lifted from SQL::Beautify
 
 sub beautify {
 	my $self = shift;
-	$self->{_matching_parens} = [];
 
 	# Use to store the token position in the array
 	my $pos = 0;
 
-	# Main variables used to store differents state
+	# Set all the variables of the formatter state to their default value
 	$self->content('');
-	$self->{'_level'}                      = 0;
-	$self->{'_celko_ctx'}                  = [];
-	$self->{'_celko_depth'}                = 0;
-	$self->{'_level_stack'}                = [];
-	$self->{'_level_parenthesis'}          = [];
-	$self->{'_new_line'}                   = 1;
-	$self->{'_current_sql_stmt'}           = '';
-	$self->{'_current_full_sql_stmt'}      = '';
-	$self->{'_is_meta_command'}            = 0;
-	$self->{'_fct_code_delimiter'}         = '';
-	$self->{'_language_sql'}               = 0;
-	$self->{'_first_when_in_case'}         = 0;
-	$self->{'_is_in_if'}                   = 0;
-	$self->{ '_is_in_return_query' }       = 0;
-	$self->{'_is_in_set'}                  = 0;
-	$self->{'_is_in_conversion'}           = 0;
-	$self->{'_is_in_case'}                 = ();
-	$self->{'_is_in_where'}                = 0;
-	$self->{'_is_in_from'}                 = 0;
-	$self->{'_is_in_join'}                 = 0;
-	$self->{'_is_in_create'}               = 0;
-	$self->{'_is_in_create_table'}         = 0;
-	$self->{'_is_in_create_schema'}        = 0;
-	$self->{'_is_in_rule'}                 = 0;
-	$self->{'_is_in_create_function'}      = 0;
-	$self->{'_is_in_drop_function'}        = 0;
-	$self->{'_is_in_alter'}                = 0;
-	$self->{'_is_in_trigger'}              = 0;
-	$self->{'_is_in_publication'}          = 0;
-	$self->{'_is_in_call'}                 = 0;
-	$self->{'_is_in_type'}                 = 0;
-	$self->{'_is_in_domain'}               = 0;
-	$self->{'_is_in_declare'}              = 0;
-	$self->{'_is_in_block'}                = -1;
-	$self->{'_is_in_bare_block'}           = 0;
-	$self->{'_is_in_work'}                 = 0;
-	$self->{'_is_in_function'}             = 0;
-	$self->{'_is_in_merge'}                = 0;
-	$self->{'_is_in_merge_cte'}            = 0;
-	$self->{'_current_function'}           = '';
-	$self->{'_is_in_statistics'}           = 0;
-	$self->{'_is_in_cast'}                 = 0;
-	$self->{'_is_in_procedure'}            = 0;
-	$self->{'_is_in_index'}                = 0;
-	$self->{'_is_in_with'}                 = 0;
-	$self->{'_with_paren_base'}            = 0;
-	delete $self->{'_ctas_paren'};
-	$self->{'_is_in_create_view'} = 0;
-	$self->{'_with_base_level'}            = 0;
-	$self->{'_is_in_explain'}              = 0;
-	$self->{'_is_in_overlaps'}             = 0;
-	$self->{'_parenthesis_level'}          = 0;
-	$self->{'_parenthesis_function_level'} = 0;
-	$self->{'_has_order_by'}               = 0;
-	$self->{'_is_in_order_by'}             = 0;
-	$self->{'_has_over_in_join'}           = 0;
-	$self->{'_insert_values'}              = 0;
-	$self->{'_is_in_constraint'}           = 0;
-	$self->{'_is_in_distinct'}             = 0;
-	$self->{'_is_in_array'}                = 0;
-	$self->{'_is_in_filter'}               = 0;
-	$self->{'_parenthesis_filter_level'}   = 0;
-	$self->{'_is_in_within'}               = 0;
-	$self->{'_is_in_grouping'}             = 0;
-	$self->{'_is_in_partition'}            = 0;
-	$self->{'_is_in_over'}                 = 0;
-	$self->{'_is_in_policy'}               = 0;
-	$self->{'_policy_as_using'}            = 0;
-	$self->{'_is_in_truncate'}             = 0;
-	$self->{'_is_in_using'}                = 0;
-	$self->{'_and_level'}                  = 0;
-	$self->{'_col_count'}                  = 0;
-	$self->{'_is_in_drop'}                 = 0;
-	$self->{'_is_in_operator'}             = 0;
-	$self->{'_is_in_exception'}            = 0;
-	$self->{'_is_in_sub_query'}            = 0;
-	$self->{'_sub_query_paren'}            = [];
-	$self->{'_is_in_fetch'}                = 0;
-	$self->{'_is_in_aggregate'}            = 0;
-	$self->{'_is_in_value'}                = 0;
-	$self->{'_parenthesis_level_value'}    = 0;
-	$self->{'_parenthesis_with_level'}     = 0;
-	$self->{'_is_in_returns_table'}        = 0;
-	$self->{'_has_limit'}                  = 0;
-	$self->{'_not_a_type'}                 = 0;
-	$self->{'_last_is_column'}             = 0;
-	$self->{'stmt_number'}                 = 1;
-	$self->{'_is_subquery'}                = 0;
-	$self->{'_subquery_stack'}             = [];
-	$self->{'_cte_subquery_base'}          = 0;
-	$self->{'_paren_depth'}                = 0;
-	delete $self->{'_subq_fix'};
-	$self->{'_mysql_delimiter'}            = '';
-	$self->{'_is_in_generated'}            = 0;
-	$self->{'_is_in_between'}              = 0;
-	$self->{'_is_in_materialized'}         = 0;
-	$self->{'_is_closing_function'}        = 0;
-	$self->{'_is_in_returning'}            = 0;
-
-	@{ $self->{'_begin_level'} } = ();
+	$self->_init_state();
 
 	my $last = '';
 	$self->tokenize_sql();
-
-	# State of the json_build_object() layout, see _json_layout()
-	$self->{'_jl_depth'} = 0;
-	$self->{'_jl_stack'} = [];
-	delete $self->{'_jl_pending_level'};
-	delete $self->{'_jl_fix'};
 
 	$self->{'content'} .= "-- Statement # $self->{ 'stmt_number' }\n"
 	  if ( $self->{'numbering'} and $#{ $self->{'_tokens'} } > 0 );
@@ -4121,83 +4183,13 @@ sub beautify {
 				$self->_pop_level( $token, $last );
 			}
 
-			# Initialize most of statement related variables
-			$self->{'no_break'}                    = 0;
-			$self->{'_is_in_generated'}            = 0;
-			$self->{'_is_in_where'}                = 0;
-			$self->{'_is_in_between'}              = 0;
-			$self->{'_is_in_from'}                 = 0;
-			$self->{'_is_in_join'}                 = 0;
-			$self->{'_is_in_create'}               = 0;
-			$self->{'_is_in_create_table'}         = 0;
-			$self->{'_is_in_create_schema'}        = 0;
-			$self->{'_is_in_alter'}                = 0;
-			$self->{'_is_in_merge'}                = 0;
-			$self->{'_is_in_merge_cte'}            = 0;
-			$self->{'_is_in_rule'}                 = 0;
-			$self->{'_is_in_publication'}          = 0;
-			$self->{'_is_in_call'}                 = 0;
-			$self->{'_is_in_type'}                 = 0;
-			$self->{'_is_in_domain'}               = 0;
-			$self->{'_is_in_function'}             = 0;
-			$self->{'_current_function'}           = '';
+			# Initialize the statement related variables
+			$self->_reset_statement_state();
+
 			# Inside the code of a procedure, a semicolon does not end
 			# the CREATE PROCEDURE or DO statement
 			$self->{'_is_in_procedure'} = 0
 			  if ( !$self->{'_fct_code_delimiter'} );
-			$self->{'_is_in_index'}                = 0;
-			$self->{'_is_in_statistics'}           = 0;
-			$self->{'_is_in_cast'}                 = 0;
-			$self->{'_is_in_if'}                   = 0;
-			$self->{'_is_in_set'}                  = 0;
-			$self->{'_is_in_with'}                 = 0;
-			$self->{'_with_paren_base'}            = 0;
-			delete $self->{'_ctas_paren'};
-			$self->{'_is_in_create_view'} = 0;
-			$self->{'_is_in_overlaps'}             = 0;
-			$self->{'_has_order_by'}               = 0;
-			$self->{'_has_over_in_join'}           = 0;
-			$self->{'_parenthesis_level'}          = 0;
-			$self->{'_parenthesis_function_level'} = 0;
-			$self->{'_is_in_constraint'}           = 0;
-			$self->{'_is_in_distinct'}             = 0;
-			$self->{'_is_in_array'}                = 0;
-			$self->{'_is_in_filter'}               = 0;
-			$self->{'_parenthesis_filter_level'}   = 0;
-			$self->{'_is_in_partition'}            = 0;
-			$self->{'_is_in_over'}                 = 0;
-			$self->{'_is_in_policy'}               = 0;
-			$self->{'_policy_as_using'}            = 0;
-			$self->{'_is_in_truncate'}             = 0;
-			$self->{'_is_in_trigger'}              = 0;
-			$self->{'_is_in_using'}                = 0;
-			$self->{'_and_level'}                  = 0;
-			$self->{'_col_count'}                  = 0;
-			$self->{'_is_in_drop'}                 = 0;
-			$self->{'_is_in_conversion'}           = 0;
-			$self->{'_is_in_operator'}             = 0;
-			$self->{'_is_in_explain'}              = 0;
-			$self->{'_is_in_sub_query'}            = 0;
-			$self->{'_sub_query_paren'}            = [];
-			$self->{'_is_in_fetch'}                = 0;
-			$self->{'_is_in_aggregate'}            = 0;
-			$self->{'_is_in_value'}                = 0;
-			$self->{'_parenthesis_level_value'}    = 0;
-			$self->{'_parenthesis_with_level'}     = 0;
-			$self->{'_is_in_returns_table'}        = 0;
-			$self->{'_has_limit'}                  = 0;
-			$self->{'_not_a_type'}                 = 0;
-			$self->{'_is_subquery'}                = 0;
-			$self->{'_subquery_stack'}             = [];
-			$self->{'_cte_subquery_base'}          = 0;
-			$self->{'_paren_depth'}                = 0;
-			delete $self->{'_subq_fix'};
-			$self->{'_is_in_order_by'}             = 0;
-			$self->{'_is_in_materialized'}         = 0;
-			$self->{'_is_in_drop_function'}        = 0;
-			$self->{'_current_full_sql_stmt'}      = '';
-			$self->{ '_is_in_return_query' }       = 0;
-			$self->{'_is_in_returning'}            = 0;
 
 			if ( $self->{'_insert_values'} ) {
 				if (    $self->{'_is_in_block'} == -1
