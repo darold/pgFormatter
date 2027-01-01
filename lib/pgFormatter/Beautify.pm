@@ -2237,6 +2237,7 @@ sub beautify {
 
 # mark when we are processing a materialized view to avoid formating issue with parameters
 		if (    uc($token) eq 'MATERIALIZED'
+			and defined $self->_next_token
 			and uc( $self->_next_token ) eq 'VIEW' )
 		{
 			$self->{'_is_in_materialized'} = 1;
@@ -2271,6 +2272,7 @@ sub beautify {
 				$self->{'_is_in_function'}++;
 			}
 			elsif ( uc($token) eq 'IN'
+				and defined $self->{'_tokens'}[1]
 				and $self->{'_tokens'}[1] !~ /^(SELECT|WITH|VALUES)$/i )
 			{
 				$self->{'_is_in_function'}++;
@@ -2436,6 +2438,7 @@ sub beautify {
 		####
 		if (
 			$token =~ /^WITH$/i
+			and defined $self->_next_token
 			and (
 				!defined $last
 				or
@@ -2482,6 +2485,7 @@ sub beautify {
 			$self->{'_is_in_materialized'} = 0;
 		}
 		elsif ( $token =~ /^WITH$/i
+			&& defined $self->_next_token
 			&& uc( $self->_next_token ) eq 'ORDINALITY' )
 		{
 			$self->{'no_break'} = 1;
@@ -2593,7 +2597,9 @@ sub beautify {
 				$self->_new_line( $token, $last )
 				  if (
 					!$self->{'_is_in_operator'}
-					|| ( !$self->{'_is_in_drop'} and $self->_next_token eq ';' )
+					|| ( !$self->{'_is_in_drop'}
+						and defined $self->_next_token
+						and $self->_next_token eq ';' )
 				  );
 
 				if ( !$self->{'_is_in_operator'} ) {
@@ -2711,7 +2717,7 @@ sub beautify {
 						and !$self->{'_is_in_alter'} )
 					{
 						if (   $k_stmt ne 'COMMENT'
-							or $self->_next_token =~ /^(ON|IS)$/i )
+							or ( defined $self->_next_token and $self->_next_token =~ /^(ON|IS)$/i ) )
 						{
 							$self->{'_current_sql_stmt'} = $k_stmt
 							  if ( not defined $last or uc($last) ne 'WITH' );
@@ -2954,6 +2960,7 @@ sub beautify {
 			and (
 				uc($token) eq 'UNIQUE'
 				or ( $token =~ /^(PRIMARY|FOREIGN)$/i
+					and defined $self->_next_token
 					and uc( $self->_next_token ) eq 'KEY' )
 			)
 		  )
@@ -3000,6 +3007,7 @@ sub beautify {
 				and $self->{'_is_in_from'}
 				and $last eq ')'
 				and uc($token) eq 'AS'
+				and defined $self->_next_token
 				and $self->_next_token() eq '(' )
 			{
 				$self->{'_is_in_index'} = 1;
@@ -3034,6 +3042,7 @@ sub beautify {
 			$self->{'_has_order_by'} = 1;
 		}
 		elsif ( $token =~ /^(?:GENERATED)$/i
+			and defined $self->_next_token
 			and $self->_next_token =~ /^(ALWAYS|BY)$/i )
 		{
 			$self->{'_is_in_generated'} = 1;
@@ -3048,6 +3057,7 @@ sub beautify {
 		}
 		elsif ( $self->{'_has_order_by'}
 			and uc($token) eq 'ORDER'
+			and defined $self->_next_token
 			and $self->_next_token =~ /^BY$/i )
 		{
 			$self->_add_token( $token, $last );
@@ -3084,6 +3094,7 @@ sub beautify {
 # Toogle _fct_code_delimiter to force next token to be stored as the function code delimiter
 		if (
 			uc($token) eq 'AS'
+			and defined $self->_next_token
 			and ( !$self->{'_fct_code_delimiter'}
 				|| $self->_next_token =~ /CODEPART/ )
 			and $self->{'_current_sql_stmt'} =~ /^(FUNCTION|PROCEDURE)$/i
@@ -3109,13 +3120,16 @@ sub beautify {
 				if ( !$self->{'_is_in_cast'} and $self->{'_is_in_create'} ) {
 
 					# extract potential code joined with the code separator
-					if ( $self->{'_tokens'}->[0] =~ s/^'(.)/$1/ ) {
-						$self->{'_tokens'}->[0] =~ s/[;\s]*'$//;
-						my @tmp_arr =
-						  $self->tokenize_sql( $self->{'_tokens'}->[0] );
-						push( @tmp_arr, ";", "'" );
-						shift( @{ $self->{'_tokens'} } );
-						unshift( @{ $self->{'_tokens'} }, "'", @tmp_arr );
+					my $code = $self->{'_tokens'}->[0];
+					if ( $code =~ s/^'(.)/$1/ ) {
+						$code =~ s/[;\s]*'$//;
+						# With an empty string or 0, tokenize_sql reads the whole query again.
+						if ( $code ) {
+							my @tmp_arr = $self->tokenize_sql($code);
+							push( @tmp_arr, ";", "'" );
+							shift( @{ $self->{'_tokens'} } );
+							unshift( @{ $self->{'_tokens'} }, "'", @tmp_arr );
+						}
 					}
 					$self->{'_fct_code_delimiter'} = '1';
 				}
@@ -3145,6 +3159,7 @@ sub beautify {
 		}
 		elsif (
 			$token =~ /^DO$/i
+			and defined $self->_next_token
 			and !$self->{'_fct_code_delimiter'}
 			and (
 				$self->_next_token =~ /^\$[^\s]*/
@@ -3171,6 +3186,10 @@ sub beautify {
 			and $token !~ /^LANGUAGE$/i
 			and ( !defined $last or uc($last) ne 'LANGUAGE' ) )
 		{
+			if ( !defined $self->_next_token ) {
+				$self->_add_token($token);
+				last;
+			}
 			if ( $self->_next_token =~ /CODEPART/ ) {
 				$self->{'_fct_code_delimiter'} = '0';
 			}
@@ -3185,6 +3204,7 @@ sub beautify {
 			$self->_add_token($token);
 			if (  !$self->{'_is_in_create_function'}
 				or $self->_next_token ne ','
+				or !defined $self->{'_tokens'}[1]
 				or $self->{'_tokens'}[1] !~ /KEYWCONST/ )
 			{
 				$self->_new_line( $token, $last );
@@ -3343,7 +3363,8 @@ sub beautify {
 		####
 		# Special case where we want to add a newline into ) AS (
 		####
-		if ( uc($token) eq 'AS' and $last eq ')' and $self->_next_token eq '(' )
+		if ( uc($token) eq 'AS' and $last eq ')'
+			and defined $self->_next_token and $self->_next_token eq '(' )
 		{
 			$self->_new_line( $token, $last );
 		}
@@ -3424,6 +3445,7 @@ sub beautify {
 			next;
 		}
 		elsif ($token =~ /^TRUNCATE$/i
+			&& defined $self->_next_token
 			&& $self->_next_token !~ /^(TABLE|ONLY|,)$/i )
 		{
 			$self->{'_is_in_truncate'} = 1;
@@ -3740,6 +3762,7 @@ sub beautify {
 					and !$self->{'_is_in_function'}
 					and ( defined $self->_next_token
 						and $self->_next_token =~ /^(SELECT|WITH)$/i )
+					and defined $self->{'_tokens'}[1]
 					and $self->{'_tokens'}[1] !~ /^(ORDINALITY|FUNCTION|CHECK)$/i
 					and (  $self->{'_is_in_create'}
 						or $last ne ')' and $last ne ']' )
@@ -4148,7 +4171,8 @@ sub beautify {
 				next;
 			}
 
-			if ( $self->_next_token =~ /^(UPDATE|KEY|NO|VALUES)$/i ) {
+			my $next = $self->_next_token // '';
+			if ( $next =~ /^(UPDATE|KEY|NO|VALUES)$/i ) {
 				$self->_back( $token, $last )
 				  if (
 					!$self->{'_has_limit'}
@@ -4158,7 +4182,7 @@ sub beautify {
 				$self->_new_line( $token, $last );
 				$self->{'_has_limit'} = 0;
 			}
-			elsif ( $self->_next_token =~ /^EACH$/i
+			elsif ( $next =~ /^EACH$/i
 				and $self->{'_is_in_trigger'} )
 			{
 				$self->_new_line( $token, $last );
@@ -4167,7 +4191,7 @@ sub beautify {
 
 			# cover FOR in cursor
 			$self->_over( $token, $last )
-			  if ( uc( $self->_next_token ) eq 'SELECT' );
+			  if ( uc($next) eq 'SELECT' );
 			$last = $self->_set_last( $token, $last );
 		}
 
@@ -4337,7 +4361,9 @@ sub beautify {
 					  if ( !$self->{'_is_in_rule'}
 						and !$self->{'_is_in_merge'}
 						and
-						( $last !~ /^DEFAULT$/i or $self->_next_token() ne ';' )
+						( $last !~ /^DEFAULT$/i
+							or !defined $self->_next_token
+							or $self->_next_token() ne ';' )
 					  );
 				}
 			}
@@ -4465,7 +4491,9 @@ sub beautify {
 			}
 			if ( $token =~ /^UPDATE$/i and $last =~ /^(FOR|KEY|DO)$/i ) {
 				$self->_add_token($token);
-				if ( uc($last) eq 'DO' && uc( $self->_next_token ) eq 'SET' ) {
+				if ( uc($last) eq 'DO' && defined $self->_next_token
+					&& uc( $self->_next_token ) eq 'SET' )
+				{
 					$self->{'_current_sql_stmt'} = 'DO UPDATE';
 				}
 			}
@@ -4521,6 +4549,7 @@ sub beautify {
 		{
 			if (    $self->{'format_type'}
 				and uc($token) eq 'GROUP'
+				and defined $self->_next_token
 				and uc( $self->_next_token() ) eq 'BY' )
 			{
 				$self->{'no_break'} = 1;
@@ -4713,6 +4742,7 @@ sub beautify {
 						and $self->{'_tokens'}->[1] eq '(' ) ) )
 			{
 				if (   uc( $self->_next_token ) ne 'NOT'
+					|| !defined $self->{'_tokens'}->[1]
 					|| uc( $self->{'_tokens'}->[1] ) ne 'EXISTS'
 					|| ( defined $self->{'_tokens'}->[2]
 						and $self->{'_tokens'}->[2] eq '(' ) )
@@ -4750,6 +4780,7 @@ sub beautify {
 			if ( $#{ $self->{'_is_in_case'} } >= 0
 				&& defined $self->_next_token()
 				and $self->_next_token() eq '('
+				and defined $self->{'_tokens'}[1]
 				and $self->{'_tokens'}[1] !~ /^(SELECT|CASE)$/i )
 			{
 				$self->_set_level( $self->{'_level_stack'}[-1], $token, $last )
@@ -4780,6 +4811,7 @@ sub beautify {
 				$self->_set_level( $self->_pop_level( $token, $last ),
 					$token, $last );
 				if (  !$self->{'_is_in_create_function'}
+					or !defined $self->_next_token
 					or $self->_next_token eq ';' )
 				{
 					$self->_new_line( $token, $last );
@@ -4807,6 +4839,7 @@ sub beautify {
 
 			# We reach the last end of the code
 			elsif ( $self->{'_is_in_block'} > -1
+				and defined $self->_next_token
 				and $self->_next_token =~ /^(;|\$.*\$)$/
 				and !$self->{'_is_in_exception'} )
 			{
@@ -4832,7 +4865,7 @@ sub beautify {
 			elsif ( $last ne ',' ) {
 
 			   # decrease the block level if this is a END closing a BEGIN block
-				if ( $self->_next_token !~
+				if ( defined $self->_next_token and $self->_next_token !~
 					/^(IF|LOOP|CASE|INTO|FROM|END|ELSE|AND|OR|WHEN|AS|,)$/i )
 				{
 					$self->{'_is_in_block'}--;
@@ -5054,9 +5087,11 @@ sub beautify {
 				and !$self->{'_is_in_order_by'}
 				and !$self->{'_is_in_exception'}
 				and ( $self->{'_current_sql_stmt'} ne 'DELETE'
+					or !defined $self->_next_token
 					or uc( $self->_next_token ) !~ /^(\(|LATERAL)$/i )
 			)
 			or (    uc($token) eq 'WITH'
+				and defined $self->_next_token
 				and uc( $self->_next_token() ) eq 'CHECK'
 				and $self->{'_is_in_policy'} )
 		  )
@@ -5137,6 +5172,7 @@ sub beautify {
 
 		elsif ( $token =~ /^EXCLUDE$/i ) {
 			if (   $last !~ /^(FOLLOWING|ADD)$/i
+				or !defined $self->_next_token
 				or $self->_next_token !~ /^USING$/i )
 			{
 				$self->_new_line( $token, $last )
@@ -5186,6 +5222,7 @@ sub beautify {
 		}
 
 		elsif ( $token =~ /^NO$/i
+			and defined $self->_next_token
 			and $self->_next_token =~ /^(MINVALUE|MAXVALUE)$/i )
 		{
 			$self->_new_line( $token, $last );
@@ -5265,6 +5302,7 @@ sub beautify {
 			}
 
 			if (    $last =~ /^(?:SEQUENCE)$/i
+				and defined $self->_next_token
 				and $self->_next_token !~ /^(OWNED|;)$/i )
 			{
 				$self->_add_token($token);
@@ -5347,6 +5385,7 @@ sub beautify {
 				# Remove extra newline at end of code of SQL functions
 				if (    $token eq "'"
 					and $last eq ';'
+					and defined $self->_next_token
 					and $self->_next_token =~
 					/^(;|LANGUAGE|STRICT|SET|IMMUTABLE|STABLE|VOLATILE)$/i )
 				{
@@ -5389,7 +5428,9 @@ sub beautify {
 				# Finally add the token without further condition
 				$self->_add_token( $token, $last );
 
-				if (uc($token) eq 'RETURN' and $self->_next_token =~ /^QUERY$/i) {
+				if ( uc($token) eq 'RETURN' and defined $self->_next_token
+					and $self->_next_token =~ /^QUERY$/i )
+				{
 					$self->_push_level( $self->{'_level'}, $token, $last );
 					$self->{ '_is_in_return_query' } = 1;
 				}
