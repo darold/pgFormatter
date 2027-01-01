@@ -3618,587 +3618,19 @@ sub beautify {
 			next;
 		}
 		elsif ( $token eq '(' ) {
-			if (
-				$self->{'_is_in_aggregate'} && defined $self->_next_token
-				and (  $self->_is_keyword( $self->_next_token )
-					or $self->_is_sql_keyword( $self->_next_token ) )
-				and uc( $self->_next_token ) ne 'VARIADIC'
-			  )
-			{
-				$self->{'_is_in_aggregate'} = 0;
-				$self->{'_has_order_by'}    = 0;
-			}
-			# CREATE ... AS ( query ): the parenthesis encloses a query, not
-			# a list of column definitions, like CREATE ... AS WITH and
-			# CREATE ... AS SELECT the CREATE statement context ends here.
-			# CREATE [MATERIALIZED] VIEW ... AS ( query ) is formatted the
-			# same way.
-			if (    ( $self->{'_is_in_create'} or $self->{'_is_in_create_view'} )
-				and uc($last) eq 'AS'
-				and defined $self->_next_token
-				and $self->_next_token =~ /^(SELECT|WITH|VALUES|TABLE)$/i )
-			{
-				$self->{'_is_in_create'}      = 0;
-				$self->{'_is_in_create_view'} = 0;
-
-				# Its closing parenthesis goes on its own line at the level
-				# of the CREATE statement.
-				$self->{'_ctas_paren'} = {
-					paren => $self->{'_parenthesis_level'},
-					level => $self->_current_line_level()
-				};
-			}
-			$self->{'_is_in_create'}++     if ( $self->{'_is_in_create'} );
-			$self->{'_is_in_constraint'}++ if ( $self->{'_is_in_constraint'} );
-			# case of insert with multiple values, don't stay single line
-			if (uc($last) eq 'VALUES' && $self->{'_current_sql_stmt'} eq 'INSERT' && $self->{'_current_full_sql_stmt'} =~ /\) , \(/) {
-				$self->_new_line( $token, $last );
-				$self->_over( $token, $last );
-			}
-			$self->_add_token( $token, $last );
-			if ( defined $self->_next_token
-				and uc( $self->_next_token ) eq 'SELECT' )
-			{
-				$self->{'_is_in_cast'} = 0;
-
-				# The body of a CTE: the counter _is_subquery is not
-				# decremented at the end of a CTE, remember its value
-				# before this body so that the subqueries of each CTE
-				# are counted the same way as the ones of the first CTE.
-				$self->{'_cte_subquery_base'} = $self->{'_is_subquery'}
-				  if (  $self->{'_is_in_with'}
-					and defined $last
-					and $last =~ /^(?:AS|MATERIALIZED)$/i );
-				$self->{'_is_subquery'}++;
-				$self->_subquery_open();
-			}
-			# A data-modifying CTE body -- WITH x AS ( INSERT/UPDATE/DELETE/MERGE ... )
-			# -- is the only place in valid SQL where a '(' is directly followed
-			# by one of these keywords. Treat it like the parenthesised sub-query
-			# handled just above so the body is indented and the CTE closing
-			# parenthesis (and the trailing top-level statement) are dedented
-			# correctly. Without this the body keyword is mistaken for a fresh
-			# top-level statement and reset to the base level.
-			elsif ( defined $self->_next_token
-				and $self->{'_is_in_with'} > 1
-				and $self->_next_token =~ /^(INSERT|UPDATE|DELETE|MERGE)$/i )
-			{
-				$self->{'_is_in_cast'} = 0;
-				$self->{'_cte_subquery_base'} = $self->{'_is_subquery'};
-				$self->{'_is_subquery'}++;
-			}
-			if (    defined $self->_next_token
-				and $self->_next_token eq ')'
-				and !$self->{'_is_in_create'} )
-			{
-				$last = $self->_set_last( $token, $last );
-				next;
-			}
-			if (   !$self->{'_is_in_index'}
-				&& !$self->{'_is_in_publication'}
-				&& !$self->{'_is_in_distinct'}
-				&& !$self->{'_is_in_filter'}
-				&& !$self->{'_is_in_grouping'}
-				&& !$self->{'_is_in_partition'}
-				&& !$self->{'_is_in_over'}
-				&& !$self->{'_is_in_trigger'}
-				&& !$self->{'_is_in_policy'}
-				&& !$self->{'_is_in_aggregate'}
-				&& !$self->{'no_break'}
-				&& !$self->{'_is_in_generated'} )
-			{
-				if (   uc($last) eq 'AS'
-					|| $self->{'_is_in_create'} == 2
-					|| (defined $self->_next_token() and uc( $self->_next_token ) eq 'CASE' ))
-				{
-					$self->_new_line( $token, $last )
-					  if ( defined $self->_next_token() and
-						(
-							  !$self->{'_is_in_function'}
-							or uc($self->_next_token) eq 'CASE'
-						)
-						and $self->_next_token ne ')'
-						and $self->_next_token !~ /^(PARTITION|ORDER)$/i
-					  );
-				}
-				if ( $self->{'_is_in_with'} == 1 or $self->{'_is_in_explain'} )
-				{
-					$self->_over( $token, $last );
-					$self->_new_line( $token, $last )
-					  if ( !$self->{'wrap_after'} );
-					$last = $self->_set_last( $token, $last )
-					  if (!$self->{'_is_in_explain'}
-						|| $self->{'wrap_after'} );
-					next;
-				}
-				if (    !$self->{'_is_in_if'}
-					and !$self->{'_is_in_alter'}
-					and ( !$self->{'_is_in_function'} or $last ne '(' )
-					and uc($last) ne 'CHECK' )
-				{
-					$self->_over( $token, $last )
-					  if ( $self->{'_is_in_operator'} <= 2
-						&& $self->{'_is_in_create'} <= 2 );
-					if (    !$self->{'_is_in_function'}
-						and !$self->_is_type( $self->_next_token ) )
-					{
-						if ( $self->{'_is_in_operator'} == 1 ) {
-							$self->_new_line( $token, $last );
-							$self->{'_is_in_operator'}++;
-						}
-						elsif ( $self->{'_is_in_type'} ) {
-							$self->_new_line( $token, $last );
-						}
-					}
-					$last = $self->_set_last( $token, $last );
-				}
-				if ( $self->{'_is_in_type'} == 1 ) {
-					$last = $self->_set_last( $token, $last );
-					next;
-				}
-			}
-
-			if (
-				   $self->{'format_type'}
-				&& $self->{'_current_sql_stmt'} =~ /(FUNCTION|PROCEDURE)/i
-				&& $self->{'_is_in_create'} == 2
-				&& ( not defined $self->_next_token
-					or $self->_next_token ne ')' )
-			  )
-			{
-				$self->_over( $token, $last )
-				  if ( $self->{'_is_in_block'} < 0 );
-				$self->_new_line( $token, $last );
-				next;
-			}
+			next if ( $self->_open_parenthesis( $token, \$last ) );
 		}
 
 		elsif ( $token eq ')' ) {
-			if ( defined $self->_next_token ) {
-				my $next = quotemeta( $self->_next_token ) || 'SELECT';
-				if (
-						!$self->{'_parenthesis_level'}
-					and defined $self->_next_token
-					and $self->_is_keyword( $self->_next_token )
-					or ( !grep( /^$next$/, %{ $self->{'dict'}->{'symbols'} } ) )
-				  )
-				{
-					$self->{'_is_in_where'} = 0;
-				}
-			}
-			if (    $self->{'_is_in_constraint'}
-				and defined $self->_next_token
-				and ( $self->_next_token eq ',' or $self->_next_token eq ')' ) )
-			{
-				$self->{'_is_in_constraint'} = 0;
-			}
-			elsif ( $self->{'_is_in_constraint'} ) {
-				$self->{'_is_in_constraint'}--;
-			}
-
-			# Case of CTE and explain
-			if ( $self->{'_is_in_with'} == 1 || $self->{'_is_in_explain'} ) {
-				$self->_back( $token, $last );
-				$self->_new_line( $token, $last )
-				  if ( !$self->{'wrap_after'} && !$self->{'_is_in_overlaps'} );
-				$self->_add_token($token);
-				$last = $self->_set_last( $token, $last )
-				  if ( $token ne ')' or (defined $self->_next_token and uc( $self->_next_token ) ne 'AS') );
-				$self->{'_is_in_explain'} = 0;
-				next;
-			}
-			if (
-				(
-					   $self->{'format_type'}
-					&& $self->{'_current_sql_stmt'} =~ /(FUNCTION|PROCEDURE)/i
-					&& $self->{'_is_in_create'} == 2
-				)
-				|| ( defined $self->_next_token
-					and uc( $self->_next_token ) eq 'INHERITS' )
-			  )
-			{
-				$self->_back( $token, $last )
-				  if ( $self->{'_is_in_block'} < 0 );
-				$self->_new_line( $token, $last )
-				  if ( defined $last && $last ne '(' );
-			}
-			if (
-				   $self->{'_is_in_index'}
-				|| $self->{'_is_in_alter'}
-				|| $self->{'_is_in_partition'}
-				|| $self->{'_is_in_policy'}
-				|| ( defined $self->_next_token
-					and uc($self->_next_token) eq 'OVER' )
-			  )
-			{
-				$self->_add_token('');
-				$self->_add_token($token);
-				$self->{'_is_in_over'} = 0
-				  if ( !$self->{'_parenthesis_level'} );
-				$last = $self->_set_last( $token, $last );
-				$self->{'_is_in_create'}-- if ( $self->{'_is_in_create'} );
-				next;
-			}
-			if ( defined $self->_next_token && $self->_next_token !~ /FILTER/i )
-			{
-				my $add_nl = 0;
-				$add_nl = 1
-				  if (
-						$self->{'_is_in_create'} > 1
-					and defined $last
-					and $last ne '('
-					and !$self->{'_is_in_cast'}
-					and (
-						not defined $self->_next_token
-						or $self->_next_token =~
-						/^(TABLESPACE|PARTITION|AS|;)$/i
-						or ( uc($self->_next_token) eq 'ON'
-							and !$self->{'_parenthesis_level'} )
-					)
-				  );
-				$add_nl = 1
-				  if (
-						$self->{'_is_in_type'} == 1
-					and uc($self->_next_token) ne 'AS'
-					and ( not defined $self->_next_token
-						or $self->_next_token eq ';' )
-				  );
-				$add_nl = 1
-				  if ( $self->{'_current_sql_stmt'} ne 'INSERT'
-					and !$self->{'_is_in_function'}
-					and ( defined $self->_next_token
-						and $self->_next_token =~ /^(SELECT|WITH)$/i )
-					and defined $self->{'_tokens'}[1]
-					and $self->{'_tokens'}[1] !~ /^(ORDINALITY|FUNCTION|CHECK)$/i
-					and (  $self->{'_is_in_create'}
-						or $last ne ')' and $last ne ']' )
-					and (  uc( $self->_next_token ) ne 'WITH'
-						or uc( $self->{'_tokens'}->[1] ) !~ /TIME|INOUT/i )
-				  );
-
-				$self->_new_line( $token, $last ) if ($add_nl);
-
-				if (    !$self->{'_is_in_grouping'}
-					and !$self->{'_is_in_trigger'}
-					and !$self->{'no_break'}
-					and !$self->{'_is_in_generated'}
-					and $self->{'_is_in_create'} <= 2
-					and uc($self->_next_token) ne 'LOOP' )
-				{
-					$self->_back( $token, $last );
-				}
-				$self->{'_is_in_create'}-- if ( $self->{'_is_in_create'} );
-			}
-			if ( !$self->{'_parenthesis_level'} ) {
-				$self->{'_is_in_filter'}    = 0;
-				$self->{'_is_in_within'}    = 0;
-				$self->{'_is_in_grouping'}  = 0;
-				$self->{'_is_in_over'}      = 0;
-				$self->{'_has_order_by'}    = 0;
-				$self->{'_is_in_policy'}    = 0;
-				$self->{'_is_in_aggregate'} = 0;
-				$self->{'_policy_as_using'} = 0;
-			}
-			$self->_add_token($token);
-
-			# Do not go further if this is the last token
-			if ( not defined $self->_next_token ) {
-				$last = $self->_set_last( $token, $last );
-				next;
-			}
-
-			# When closing CTE statement go back again
-			if (
-				(
-					$self->_next_token =~ /^(?:SELECT|INSERT|UPDATE|DELETE)$/i
-					and !$self->{'_is_in_policy'}
-				)
-				or (    $self->{'_is_in_with'}
-					and $self->{'_subquery_closing'}
-					and $self->{'_is_subquery'}
-					and ( $self->{'_is_subquery'} - $self->{'_cte_subquery_base'} ) % 2 == 0 )
-			  )
-			{
-				$self->_back( $token, $last )
-				  if (
-						$self->{'_current_sql_stmt'} ne 'INSERT'
-					and !$self->{'_is_closing_function'}
-					and (
-						   !$self->{'_parenthesis_level'}
-						or !defined $self->_next_token
-						or uc( $self->_next_token ) eq 'AS'
-						or (    $#{ $self->{'_tokens'} } >= 1
-							and $self->{'_tokens'}->[1] eq ',' )
-					)
-				  );
-			}
-			$self->{'_is_subquery'}--
-			  if (
-					$self->{'_is_subquery'}
-				and $self->{'_subquery_closing'}
-				and defined $self->_next_token
-				and $#{ $self->{'_tokens'} } >= 1
-				and ( uc( $self->_next_token ) eq 'AS'
-					or $self->{'_tokens'}->[1] eq ',' )
-			  );
-			if ( $self->{'_is_in_create'} <= 1 ) {
-				my $next_tok = quotemeta( $self->_next_token );
-				$self->_new_line( $token, $last )
-				  if (
-					defined $self->_next_token
-					and $self->_next_token !~
-/^(?:AS|IS|THEN|INTO|BETWEEN|ON|IN|FILTER|WITHIN|DESC|ASC|WITHOUT|CASCADE)$/i
-					and ( $self->_next_token !~ /^(AND|OR)$/i
-						or !$self->{'_is_in_if'} )
-					and $self->_next_token ne ')'
-					and $self->_next_token !~ /^:/
-					and $self->_next_token ne ';'
-					and $self->_next_token ne ','
-					and $self->_next_token ne '||'
-					and uc( $self->_next_token ) ne 'CONCAT'
-					and (  $self->_is_keyword( $self->_next_token )
-						or $self->_is_function( $self->_next_token ) )
-					and $self->{'_current_sql_stmt'} !~ /^(GRANT|REVOKE)$/
-					and !exists $self->{'dict'}->{'symbols'}{$next_tok}
-					and !$self->{'_is_in_over'}
-					and !$self->{'_is_in_cast'}
-					and !$self->{'_is_in_domain'}
-					and !$self->{'_is_in_merge'}
-				  );
-			}
+			next if ( $self->_close_parenthesis( $token, \$last ) );
 		}
 
 		elsif ( $token eq ',' ) {
-			my $add_newline = 0;
-
-			# Format INSERT with multiple values
-			if (    $self->{'_current_sql_stmt'} eq 'INSERT'
-				and $last eq ')'
-			        and defined $self->_next_token()
-				and $self->_next_token eq '(' )
-			{
-				$self->_new_line( $token, $last )
-				  if ( $self->{'comma'} eq 'start' );
-				$self->_add_token($token);
-				$self->_new_line( $token, $last )
-				  if ( $self->{'comma'} eq 'end' );
-				next;
-			}
-			$self->{'_is_in_constraint'} = 0
-			  if ( $self->{'_is_in_constraint'} == 1 );
-			$self->{'_col_count'}++ if ( !$self->{'_is_in_function'} );
-			if (    ( $self->{'_is_in_over'} or $self->{'_has_order_by'} )
-				and !$self->{'_parenthesis_level'}
-				and !$self->{'_parenthesis_function_level'} )
-			{
-				$self->{'_is_in_over'}   = 0;
-				$self->{'_has_order_by'} = 0;
-				$self->_back( $token, $last );
-			}
-			$add_newline = 1
-			  if (
-				   !$self->{'no_break'}
-				&& !$self->{'_is_in_generated'}
-				&& !$self->{'_is_in_function'}
-				&& !$self->{'_is_in_distinct'}
-				&& !$self->{'_is_in_array'}
-				&& (   $self->{'comma_break'}
-					|| $self->{'_current_sql_stmt'} ne 'INSERT' )
-				&& ( $self->{'_current_sql_stmt'} ne 'RAISE' )
-				&& (   $self->{'_current_sql_stmt'} !~ /^(FUNCTION|PROCEDURE)$/
-					|| $self->{'_fct_code_delimiter'} ne '' )
-				&& !$self->{'_is_in_where'}
-				&& !$self->{'_is_in_drop'}
-				&& !$self->{'_is_in_index'}
-				&& !$self->{'_is_in_aggregate'}
-				&& !$self->{'_is_in_alter'}
-				&& !$self->{'_is_in_publication'}
-				&& !$self->{'_is_in_call'}
-				&& !$self->{'_is_in_policy'}
-				&& !$self->{'_is_in_grouping'}
-				&& !$self->{'_is_in_partition'}
-				&& ( $self->{'_is_in_constraint'} <= 1 )
-				&& ( $self->{'_is_in_create'} <= 2 )
-				&& $self->{'_is_in_operator'} != 1
-				&& !$self->{'_has_order_by'}
-				&& $self->{'_current_sql_stmt'} !~ /^(GRANT|REVOKE)$/
-				&& (defined $self->_next_token and (
-					$self->_next_token !~ /^('$|\s*\-\-)/is
-					or
-					( $self->_next_token !~ /^'$/is and $self->{'no_comments'} )
-				    )
-				)
-				&& !$self->{'_parenthesis_function_level'}
-				&& (  !$self->{'_col_count'}
-					or $self->{'_col_count'} > ( $self->{'wrap_after'} - 1 ) )
-				|| ( $self->{'_is_in_with'} and !$self->{'wrap_after'} )
-			  );
-			$self->{'_col_count'} = 0
-			  if ( $self->{'_col_count'} > ( $self->{'wrap_after'} - 1 ) );
-			$add_newline = 0
-			  if ( $self->{'_is_in_using'} and $self->{'_parenthesis_level'} );
-			$add_newline = 0 if ( $self->{'no_break'} );
-
-			if ( $self->{'_is_in_with'} >= 1 && $self->_at_with_level ) {
-				$add_newline = 1 if ( !$self->{'wrap_after'} );
-			}
-			if (   $self->{'format_type'}
-				&& $self->{'_current_sql_stmt'} =~ /(FUNCTION|PROCEDURE)/i
-				&& $self->{'_is_in_create'} == 2 )
-			{
-				$add_newline = 1;
-			}
-			if ( $self->{'_is_in_alter'} && $self->{'_is_in_operator'} >= 2 ) {
-				$add_newline = 1
-				  if ( defined $self->_next_token
-					and $self->_next_token =~ /^(OPERATOR|FUNCTION)$/i );
-			}
-			$add_newline = 1 if ( $self->{'_is_in_returns_table'} );
-			$self->_new_line( $token, $last )
-			  if ( $add_newline and $self->{'comma'} eq 'start' );
-			$self->_add_token($token);
-			$add_newline = 0
-			  if (  $self->{'_is_in_value'}
-				and $self->{'_parenthesis_level_value'} );
-			$add_newline = 0
-			  if ( $self->{'_is_in_function'} or $self->{'_is_in_statistics'} );
-			$add_newline = 0
-			  if (  defined $self->_next_token
-				and !$self->{'no_comments'}
-				and $self->_is_comment( $self->_next_token ) );
-			$add_newline = 0
-			  if (  defined $self->_next_token
-				and $self->_next_token =~ /KEYWCONST/ and $#{$self->{'_tokens'}} >= 1
-				and $self->{'_tokens'}[1] =~ /^(LANGUAGE|STRICT)$/i );
-			$add_newline = 1 if ( $self->{'_is_in_truncate'});
-			  if (
-					$add_newline
-				and $self->{'comma'} eq 'end'
-				and !$self->{'_is_in_merge'}
-				and (  $self->{'comma_break'}
-					|| ($self->{'_current_sql_stmt'} ne 'INSERT'
-				     		&& ($self->{'_current_sql_stmt'} ne 'DO UPDATE'
-							|| !$self->{'_parenthesis_level'})) )
-			  )
-			  {
-				$self->_new_line( $token, $last );
-			  }
+			next if ( $self->_comma( $token, \$last ) );
 			}
 
 		elsif ( $token eq ';' or $self->_is_psql_send($token) ) {
-
-# statement separator or executing psql meta command (prefix 'g' includes all its variants)
-
-			# End of statement, remove the level stored by a USING clause
-			$self->_drop_using_level( $token, $last );
-
-			$self->_new_line( $token, $last )
-			  if ( $self->{'isolate_semicolon'}
-				and $token eq ';'
-				and $self->{'_is_in_block'} == -1
-				and index( $self->{'content'}, "\n",
-					$self->{'_stmt_start_offset'} ) >= 0 );
-
-			$self->_add_token($token);
-
-			if (  $token eq ';'
-				and $#{ $self->{'_is_in_case'} } >= 0
-				and uc($last) ne 'CASE' ) {
-				$last = $self->_set_last( $token, $last );
-				next;
-			}
-
-			if ( $self->{'_is_in_type'} and $last eq ')' ) {
-				$self->_reset_level( $token, $last )
-				  if ( $self->{'_is_in_block'} == -1
-					&& !$self->{'_parenthesis_level'} );
-				$self->{'_is_in_type'}--;
-			}
-			if ( $self->{'_is_in_rule'} ) {
-				$self->_back( $token, $last );
-			}
-			elsif ( $self->{'_is_in_return_query'} ) {
-				$self->_pop_level( $token, $last );
-			}
-
-			# Initialize the statement related variables
-			$self->_reset_statement_state();
-
-			# Inside the code of a procedure, a semicolon does not end
-			# the CREATE PROCEDURE or DO statement
-			$self->{'_is_in_procedure'} = 0
-			  if ( !$self->{'_fct_code_delimiter'} );
-
-			if ( $self->{'_insert_values'} ) {
-				if (    $self->{'_is_in_block'} == -1
-					and !$self->{'_is_in_declare'}
-					and !$self->{'_fct_code_delimiter'} )
-				{
-					$self->_reset_level( $token, $last );
-				}
-				elsif ( $self->{'_is_in_block'} == -1
-					and $self->{'_current_sql_stmt'} eq 'INSERT'
-					and !$self->{'_is_in_create'}
-					and !$self->{'_is_in_create_function'} )
-				{
-					$self->_back( $token, $last );
-					$self->_pop_level( $token, $last );
-				}
-				else {
-					$self->_set_level( $self->_pop_level( $token, $last ),
-						$token, $last );
-				}
-				$self->{'_insert_values'} = 0;
-			}
-			$self->{'_current_sql_stmt'} = '';
-			$self->{'break'} = "\n" unless ( $self->{'spaces'} != 0 );
-
-			$self->_new_line( $token, $last );
-
-			# Add an additional newline after ; when we are not in a function
-			if (    $self->{'_is_in_block'} == -1
-				and !$self->{'_is_in_work'}
-				and !$self->{'_language_sql'}
-				and !$self->{'_is_in_declare'} )
-			{
-				$self->{'_new_line'} = 0;
-				$self->_new_line( $token, $last );
-				$self->{'stmt_number'}++;
-				$self->{'content'} .=
-				  "-- Statement # $self->{ 'stmt_number' }\n"
-				  if ( $self->{'numbering'} and $#{ $self->{'_tokens'} } > 0 );
-			}
-
- # End of statement; remove all indentation when we are not in a BEGIN/END block
-			if (   !$self->{'_is_in_declare'}
-				and $self->{'_is_in_block'} == -1
-				and !$self->{'_fct_code_delimiter'}
-				and !$self->{'_is_in_exception'} )
-			{
-				$self->_reset_level( $token, $last );
-			}
-			elsif (
-				!$self->{'_language_sql'}
-				and ( not defined $self->_next_token
-					or $self->_next_token !~ /^INSERT$/ )
-				and !$self->{'_is_in_exception'}
-			  )
-			{
-				if ( $#{ $self->{'_level_stack'} } == -1 ) {
-					$self->_set_level(
-						( $self->{'_is_in_declare'} )
-						? 1
-						: ( $self->{'_is_in_block'} + 1 ),
-						$token, $last
-					);
-				}
-				else {
-					$self->_set_level( $self->{'_level_stack'}[-1],
-						$token, $last );
-				}
-			}
-			$self->{'_stmt_started'} = 0;
-			$last = $self->_set_last( $token, $last );
+			next if ( $self->_statement_end( $token, \$last ) );
 		}
 
 		elsif ( uc($token) eq 'FOR' ) {
@@ -4236,263 +3668,7 @@ sub beautify {
 
 		elsif ( $token =~ /^(?:FROM|WHERE|SET|RETURNING|HAVING|VALUES)$/i )
 		{
-			if (    uc($token) eq 'FROM'
-				and $self->{'_has_order_by'}
-				and !$self->{'_parenthesis_level'} )
-			{
-				$self->_back( $token, $last ) if ( $self->{'_has_order_by'} );
-			}
-
-			$self->{'no_break'}   = 0;
-			$self->{'_col_count'} = 0;
-			$self->{'_is_in_set'} = 1
-			if ( uc($token) eq 'SET'
-				&& $self->{'_current_sql_stmt'} !~ /^(UPDATE|INSERT)$/i );
-				
-			$self->{'_is_in_returning'} = 1 if ( uc($token) eq 'RETURNING' );
-
-			# special cases for create partition statement
-			if (    uc($token) eq 'VALUES' && defined $last
-				and $last =~ /^(FOR|IN)$/i )
-			{
-				$self->_add_token($token);
-				$self->{'no_break'} = 1;
-				$last = $self->_set_last( $token, $last );
-				next;
-			}
-			# INSERT ... DEFAULT VALUES: no list of values follows, keep it
-			# on the line of the INSERT. What follows, like a RETURNING
-			# clause, starts a new line and the level is increased like
-			# after the VALUES of a list of values, RETURNING goes back.
-			elsif ( uc($token) eq 'VALUES' && defined $last
-				and uc($last) eq 'DEFAULT' )
-			{
-				$self->_add_token($token);
-				$self->_new_line( $token, $last )
-				  if (  defined $self->_next_token
-					and $self->_next_token !~ /^[;\)]$/
-					and !$self->{'wrap_after'}
-					and !$self->{'compact_clause_body'} );
-				$self->_over( $token, $last );
-				$last = $self->_set_last( $token, $last );
-				next;
-			}
-			elsif ( uc($token) eq 'FROM' && defined $last
-				and uc($last) eq 'VALUES' )
-			{
-				$self->_add_token($token);
-				$last = $self->_set_last( $token, $last );
-				next;
-			}
-
-			# Case of DISTINCT FROM clause
-			if ( uc($token) eq 'FROM' ) {
-				if (   uc($last) eq 'DISTINCT'
-					|| $self->{'_is_in_fetch'}
-					|| $self->{'_is_in_alter'}
-					|| $self->{'_is_in_conversion'}
-					|| $self->{'_is_in_set'} )
-				{
-					$self->_add_token($token);
-					$last = $self->_set_last( $token, $last );
-					$self->{'_is_in_set'} = 0;
-					next;
-				}
-				$self->{'_is_in_from'}++
-				  if ( !$self->{'_is_in_function'}
-					&& !$self->{'_is_in_partition'} );
-
-				# FROM clause of a subquery in the arguments of a function,
-				# not FROM in extract(year FROM d): on a new line at the
-				# level of the SELECT of the subquery, the indentation of
-				# the line is set once FROM is written.
-				if ( $self->{'_is_in_function'} and $self->_at_subquery_top ) {
-					my $cl = $self->{'_subquery_stack'}[-1]{'clause_level'};
-					if ( defined $cl ) {
-						$self->_json_layout_break( $cl, $token, $last );
-					}
-					else {
-						$self->_new_line( $token, $last );
-					}
-				}
-			}
-
-			if ( uc($token) eq 'WHERE' && !$self->{'_is_in_filter'} ) {
-				$self->_back( $token, $last )
-				  if ( $self->{'_has_over_in_join'} );
-				$self->{'_is_in_where'}++;
-				$self->{'_is_in_from'}-- if ( $self->{'_is_in_from'} );
-				$self->{'_is_in_join'}       = 0;
-				$self->{'_has_over_in_join'} = 0;
-			}
-			elsif ( !$self->{'_is_in_function'} ) {
-				$self->{'_is_in_where'}-- if ( $self->{'_is_in_where'} );
-			}
-
-			if ( uc($token) eq 'SET' and $self->{'_is_in_create'} ) {
-
-				# Add newline before SET statement in function header
-				$self->_new_line( $token, $last )
-				  if ( not defined $last or $last !~ /^(DELETE|UPDATE)$/i );
-			}
-			elsif ( uc($token) eq 'WHERE'
-				and $self->{'_current_sql_stmt'} eq 'DELETE' )
-			{
-				$self->_new_line( $token, $last );
-				$self->_add_token($token);
-				$self->_over( $token, $last );
-				$last                  = $self->_set_last( $token, $last );
-				$self->{'_is_in_join'} = 0;
-				$last                  = $self->_set_last( $token, $last );
-				next;
-			}
-			elsif ( uc($token) eq 'SET'
-				and defined $last
-				and uc($last) eq 'UPDATE'
-				and !$self->_is_keyword( $self->_next_token() ) )
-			{
-				$self->{'_is_in_index'} = 0;
-				$self->{'_is_in_from'}  = 0;
-				$self->_add_token($token);
-				$self->_new_line( $token, $last ) if (!$self->{'_is_in_merge'});
-				$self->_over( $token, $last );
-				$last = $self->_set_last( $token, $last );
-				next;
-			}
-			elsif (
-				uc($token) ne 'FROM'
-				or (    !$self->{'_is_in_function'}
-					and !$self->{'_is_in_statistics'}
-					and $self->{'_current_sql_stmt'} !~ /(DELETE|REVOKE)/ )
-			  )
-			{
-				if ( !$self->{'_is_in_filter'}
-					and ( uc($token) ne 'SET' or !$self->{'_is_in_index'} ) )
-				{
-					$self->_back( $token, $last )
-					  if (
-						(
-							uc($token) ne 'VALUES'
-							or $self->{'_current_sql_stmt'} ne 'INSERT'
-							and $last ne "'"
-						)
-						and (  uc($token) ne 'WHERE'
-							or $self->{'_is_in_with'} < 2
-							or $self->{'_level'} > 1 )
-					  );
-					if (    uc($token) eq 'WHERE'
-						and $self->{'_is_in_function'}
-						and $self->{'_is_subquery'} <= 2 )
-					{
-						$self->_over( $token, $last );
-					}
-
-					# WHERE or HAVING clause of a subquery in the arguments
-					# of a function: at the level of its SELECT
-					if (    $token =~ /^(?:WHERE|HAVING)$/i
-						and $self->{'_is_in_function'}
-						and $self->_at_subquery_top )
-					{
-						my $cl = $self->{'_subquery_stack'}[-1]{'clause_level'};
-						$self->_set_level( $cl, $token, $last ) if ( defined $cl );
-					}
-					$self->_new_line( $token, $last )
-					  if ( !$self->{'_is_in_rule'}
-						and !$self->{'_is_in_merge'}
-						and
-						( uc($last) ne 'DEFAULT'
-							or !defined $self->_next_token
-							or $self->_next_token() ne ';' )
-					  );
-				}
-			}
-			else {
-				if (
-						uc($token) eq 'FROM'
-					and $self->{'_is_in_sub_query'}
-					and !grep( /^\Q$last\E$/i, @extract_keywords )
-					and
-					( $self->{'_insert_values'} or $self->{'_is_in_function'} )
-					and (
-						!$self->{'_is_in_function'}
-						or !grep( /^$self->{ '_current_function' }$/,
-							@have_from_clause )
-					)
-				  )
-				{
-					$self->_new_line( $token, $last );
-					$self->_back( $token, $last );
-				}
-				if ( uc($token) eq 'FROM' ) {
-					$self->{'_current_function'} = '';
-				}
-				$self->_add_token($token);
-				$last = $self->_set_last( $token, $last );
-				next;
-			}
-
-			if (
-					uc($token) eq 'VALUES'
-				and !$self->{'_is_in_rule'}
-				and !$self->{'comma_break'}
-				and !$self->{'_is_in_merge'}
-				and ( $self->{'_current_sql_stmt'} eq 'INSERT' or $last eq '(' )
-			  )
-			{
-				$self->_over( $token, $last )
-				if (uc($token) ne 'VALUES' || $self->{'_current_sql_stmt'} ne 'INSERT' || $self->{'_current_full_sql_stmt'} !~ /\) , \(/);
-
-				if ( $self->{'_current_sql_stmt'} eq 'INSERT' or $last eq '(' )
-				{
-					$self->{'_insert_values'} = 1;
-					$self->_push_level( $self->{'_level'}, $token, $last );
-				}
-			}
-
-			if ( !$self->{'_is_in_merge'} and uc($token) eq 'VALUES' and $last eq '(' ) {
-				$self->{'_is_in_value'} = 1;
-			}
-
-			if ( uc($token) eq 'WHERE' ) {
-				$self->_add_token( $token, $last );
-				$self->{'_is_in_value'}             = 0;
-				$self->{'_parenthesis_level_value'} = 0;
-			}
-			else {
-				$self->_add_token($token);
-			}
-
-			if ( uc($token) eq 'VALUES' and $last eq '(' ) {
-				$self->_over( $token, $last );
-			}
-			elsif (uc($token) eq 'SET'
-				&& $self->{'_current_sql_stmt'} eq 'UPDATE' )
-			{
-				$self->_new_line( $token, $last )
-				  if ( !$self->{'wrap_after'}
-					and !$self->{'compact_clause_body'} );
-				$self->_over( $token, $last );
-			}
-			elsif (
-					!$self->{'_is_in_over'}
-				and !$self->{'_is_in_filter'}
-				and (  uc($token) ne 'SET'
-					or $self->{'_current_sql_stmt'} eq 'UPDATE' )
-			  )
-			{
-				if (
-						defined $self->_next_token
-					and $self->_next_token !~ /\(|;/
-					and ( $self->_next_token !~ /^(UPDATE|KEY|NO)$/i
-						|| uc($token) eq 'WHERE' )
-				  )
-				{
-					$self->_new_line( $token, $last )
-					  if ( !$self->{'wrap_after'}
-						and !$self->{'compact_clause_body'} );
-					$self->_over( $token, $last );
-				}
-			}
+			next if ( $self->_sql_clause( $token, \$last ) );
 		}
 
 # Add newline before INSERT and DELETE if last token was AS (prepared statement)
@@ -5406,6 +4582,912 @@ sub beautify {
 
 	return;
 }
+
+=head2 _open_parenthesis
+
+Format an opening parenthesis.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _open_parenthesis {
+	my ( $self, $token, $last ) = @_;
+
+	if (
+		$self->{'_is_in_aggregate'} && defined $self->_next_token
+		and (  $self->_is_keyword( $self->_next_token )
+			or $self->_is_sql_keyword( $self->_next_token ) )
+		and uc( $self->_next_token ) ne 'VARIADIC'
+	  )
+	{
+		$self->{'_is_in_aggregate'} = 0;
+		$self->{'_has_order_by'}    = 0;
+	}
+	# CREATE ... AS ( query ): the parenthesis encloses a query, not
+	# a list of column definitions, like CREATE ... AS WITH and
+	# CREATE ... AS SELECT the CREATE statement context ends here.
+	# CREATE [MATERIALIZED] VIEW ... AS ( query ) is formatted the
+	# same way.
+	if (    ( $self->{'_is_in_create'} or $self->{'_is_in_create_view'} )
+		and uc($$last) eq 'AS'
+		and defined $self->_next_token
+		and $self->_next_token =~ /^(SELECT|WITH|VALUES|TABLE)$/i )
+	{
+		$self->{'_is_in_create'}      = 0;
+		$self->{'_is_in_create_view'} = 0;
+
+		# Its closing parenthesis goes on its own line at the level
+		# of the CREATE statement.
+		$self->{'_ctas_paren'} = {
+			paren => $self->{'_parenthesis_level'},
+			level => $self->_current_line_level()
+		};
+	}
+	$self->{'_is_in_create'}++     if ( $self->{'_is_in_create'} );
+	$self->{'_is_in_constraint'}++ if ( $self->{'_is_in_constraint'} );
+	# case of insert with multiple values, don't stay single line
+	if (uc($$last) eq 'VALUES' && $self->{'_current_sql_stmt'} eq 'INSERT' && $self->{'_current_full_sql_stmt'} =~ /\) , \(/) {
+		$self->_new_line( $token, $$last );
+		$self->_over( $token, $$last );
+	}
+	$self->_add_token( $token, $$last );
+	if ( defined $self->_next_token
+		and uc( $self->_next_token ) eq 'SELECT' )
+	{
+		$self->{'_is_in_cast'} = 0;
+
+		# The body of a CTE: the counter _is_subquery is not
+		# decremented at the end of a CTE, remember its value
+		# before this body so that the subqueries of each CTE
+		# are counted the same way as the ones of the first CTE.
+		$self->{'_cte_subquery_base'} = $self->{'_is_subquery'}
+		  if (  $self->{'_is_in_with'}
+			and defined $$last
+			and $$last =~ /^(?:AS|MATERIALIZED)$/i );
+		$self->{'_is_subquery'}++;
+		$self->_subquery_open();
+	}
+	# A data-modifying CTE body -- WITH x AS ( INSERT/UPDATE/DELETE/MERGE ... )
+	# -- is the only place in valid SQL where a '(' is directly followed
+	# by one of these keywords. Treat it like the parenthesised sub-query
+	# handled just above so the body is indented and the CTE closing
+	# parenthesis (and the trailing top-level statement) are dedented
+	# correctly. Without this the body keyword is mistaken for a fresh
+	# top-level statement and reset to the base level.
+	elsif ( defined $self->_next_token
+		and $self->{'_is_in_with'} > 1
+		and $self->_next_token =~ /^(INSERT|UPDATE|DELETE|MERGE)$/i )
+	{
+		$self->{'_is_in_cast'} = 0;
+		$self->{'_cte_subquery_base'} = $self->{'_is_subquery'};
+		$self->{'_is_subquery'}++;
+	}
+	if (    defined $self->_next_token
+		and $self->_next_token eq ')'
+		and !$self->{'_is_in_create'} )
+	{
+		$$last = $self->_set_last( $token, $$last );
+		return 1;
+	}
+	if (   !$self->{'_is_in_index'}
+		&& !$self->{'_is_in_publication'}
+		&& !$self->{'_is_in_distinct'}
+		&& !$self->{'_is_in_filter'}
+		&& !$self->{'_is_in_grouping'}
+		&& !$self->{'_is_in_partition'}
+		&& !$self->{'_is_in_over'}
+		&& !$self->{'_is_in_trigger'}
+		&& !$self->{'_is_in_policy'}
+		&& !$self->{'_is_in_aggregate'}
+		&& !$self->{'no_break'}
+		&& !$self->{'_is_in_generated'} )
+	{
+		if (   uc($$last) eq 'AS'
+			|| $self->{'_is_in_create'} == 2
+			|| (defined $self->_next_token() and uc( $self->_next_token ) eq 'CASE' ))
+		{
+			$self->_new_line( $token, $$last )
+			  if ( defined $self->_next_token() and
+				(
+					  !$self->{'_is_in_function'}
+					or uc($self->_next_token) eq 'CASE'
+				)
+				and $self->_next_token ne ')'
+				and $self->_next_token !~ /^(PARTITION|ORDER)$/i
+			  );
+		}
+		if ( $self->{'_is_in_with'} == 1 or $self->{'_is_in_explain'} )
+		{
+			$self->_over( $token, $$last );
+			$self->_new_line( $token, $$last )
+			  if ( !$self->{'wrap_after'} );
+			$$last = $self->_set_last( $token, $$last )
+			  if (!$self->{'_is_in_explain'}
+				|| $self->{'wrap_after'} );
+			return 1;
+		}
+		if (    !$self->{'_is_in_if'}
+			and !$self->{'_is_in_alter'}
+			and ( !$self->{'_is_in_function'} or $$last ne '(' )
+			and uc($$last) ne 'CHECK' )
+		{
+			$self->_over( $token, $$last )
+			  if ( $self->{'_is_in_operator'} <= 2
+				&& $self->{'_is_in_create'} <= 2 );
+			if (    !$self->{'_is_in_function'}
+				and !$self->_is_type( $self->_next_token ) )
+			{
+				if ( $self->{'_is_in_operator'} == 1 ) {
+					$self->_new_line( $token, $$last );
+					$self->{'_is_in_operator'}++;
+				}
+				elsif ( $self->{'_is_in_type'} ) {
+					$self->_new_line( $token, $$last );
+				}
+			}
+			$$last = $self->_set_last( $token, $$last );
+		}
+		if ( $self->{'_is_in_type'} == 1 ) {
+			$$last = $self->_set_last( $token, $$last );
+			return 1;
+		}
+	}
+
+	if (
+		   $self->{'format_type'}
+		&& $self->{'_current_sql_stmt'} =~ /(FUNCTION|PROCEDURE)/i
+		&& $self->{'_is_in_create'} == 2
+		&& ( not defined $self->_next_token
+			or $self->_next_token ne ')' )
+	  )
+	{
+		$self->_over( $token, $$last )
+		  if ( $self->{'_is_in_block'} < 0 );
+		$self->_new_line( $token, $$last );
+		return 1;
+	}
+	return 0;
+}
+
+=head2 _close_parenthesis
+
+Format a closing parenthesis.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _close_parenthesis {
+	my ( $self, $token, $last ) = @_;
+
+	if ( defined $self->_next_token ) {
+		my $next = quotemeta( $self->_next_token ) || 'SELECT';
+		if (
+				!$self->{'_parenthesis_level'}
+			and defined $self->_next_token
+			and $self->_is_keyword( $self->_next_token )
+			or ( !grep( /^$next$/, %{ $self->{'dict'}->{'symbols'} } ) )
+		  )
+		{
+			$self->{'_is_in_where'} = 0;
+		}
+	}
+	if (    $self->{'_is_in_constraint'}
+		and defined $self->_next_token
+		and ( $self->_next_token eq ',' or $self->_next_token eq ')' ) )
+	{
+		$self->{'_is_in_constraint'} = 0;
+	}
+	elsif ( $self->{'_is_in_constraint'} ) {
+		$self->{'_is_in_constraint'}--;
+	}
+
+	# Case of CTE and explain
+	if ( $self->{'_is_in_with'} == 1 || $self->{'_is_in_explain'} ) {
+		$self->_back( $token, $$last );
+		$self->_new_line( $token, $$last )
+		  if ( !$self->{'wrap_after'} && !$self->{'_is_in_overlaps'} );
+		$self->_add_token($token);
+		$$last = $self->_set_last( $token, $$last )
+		  if ( $token ne ')' or (defined $self->_next_token and uc( $self->_next_token ) ne 'AS') );
+		$self->{'_is_in_explain'} = 0;
+		return 1;
+	}
+	if (
+		(
+			   $self->{'format_type'}
+			&& $self->{'_current_sql_stmt'} =~ /(FUNCTION|PROCEDURE)/i
+			&& $self->{'_is_in_create'} == 2
+		)
+		|| ( defined $self->_next_token
+			and uc( $self->_next_token ) eq 'INHERITS' )
+	  )
+	{
+		$self->_back( $token, $$last )
+		  if ( $self->{'_is_in_block'} < 0 );
+		$self->_new_line( $token, $$last )
+		  if ( defined $$last && $$last ne '(' );
+	}
+	if (
+		   $self->{'_is_in_index'}
+		|| $self->{'_is_in_alter'}
+		|| $self->{'_is_in_partition'}
+		|| $self->{'_is_in_policy'}
+		|| ( defined $self->_next_token
+			and uc($self->_next_token) eq 'OVER' )
+	  )
+	{
+		$self->_add_token('');
+		$self->_add_token($token);
+		$self->{'_is_in_over'} = 0
+		  if ( !$self->{'_parenthesis_level'} );
+		$$last = $self->_set_last( $token, $$last );
+		$self->{'_is_in_create'}-- if ( $self->{'_is_in_create'} );
+		return 1;
+	}
+	if ( defined $self->_next_token && $self->_next_token !~ /FILTER/i )
+	{
+		my $add_nl = 0;
+		$add_nl = 1
+		  if (
+				$self->{'_is_in_create'} > 1
+			and defined $$last
+			and $$last ne '('
+			and !$self->{'_is_in_cast'}
+			and (
+				not defined $self->_next_token
+				or $self->_next_token =~
+				/^(TABLESPACE|PARTITION|AS|;)$/i
+				or ( uc($self->_next_token) eq 'ON'
+					and !$self->{'_parenthesis_level'} )
+			)
+		  );
+		$add_nl = 1
+		  if (
+				$self->{'_is_in_type'} == 1
+			and uc($self->_next_token) ne 'AS'
+			and ( not defined $self->_next_token
+				or $self->_next_token eq ';' )
+		  );
+		$add_nl = 1
+		  if ( $self->{'_current_sql_stmt'} ne 'INSERT'
+			and !$self->{'_is_in_function'}
+			and ( defined $self->_next_token
+				and $self->_next_token =~ /^(SELECT|WITH)$/i )
+			and defined $self->{'_tokens'}[1]
+			and $self->{'_tokens'}[1] !~ /^(ORDINALITY|FUNCTION|CHECK)$/i
+			and (  $self->{'_is_in_create'}
+				or $$last ne ')' and $$last ne ']' )
+			and (  uc( $self->_next_token ) ne 'WITH'
+				or uc( $self->{'_tokens'}->[1] ) !~ /TIME|INOUT/i )
+		  );
+
+		$self->_new_line( $token, $$last ) if ($add_nl);
+
+		if (    !$self->{'_is_in_grouping'}
+			and !$self->{'_is_in_trigger'}
+			and !$self->{'no_break'}
+			and !$self->{'_is_in_generated'}
+			and $self->{'_is_in_create'} <= 2
+			and uc($self->_next_token) ne 'LOOP' )
+		{
+			$self->_back( $token, $$last );
+		}
+		$self->{'_is_in_create'}-- if ( $self->{'_is_in_create'} );
+	}
+	if ( !$self->{'_parenthesis_level'} ) {
+		$self->{'_is_in_filter'}    = 0;
+		$self->{'_is_in_within'}    = 0;
+		$self->{'_is_in_grouping'}  = 0;
+		$self->{'_is_in_over'}      = 0;
+		$self->{'_has_order_by'}    = 0;
+		$self->{'_is_in_policy'}    = 0;
+		$self->{'_is_in_aggregate'} = 0;
+		$self->{'_policy_as_using'} = 0;
+	}
+	$self->_add_token($token);
+
+	# Do not go further if this is the last token
+	if ( not defined $self->_next_token ) {
+		$$last = $self->_set_last( $token, $$last );
+		return 1;
+	}
+
+	# When closing CTE statement go back again
+	if (
+		(
+			$self->_next_token =~ /^(?:SELECT|INSERT|UPDATE|DELETE)$/i
+			and !$self->{'_is_in_policy'}
+		)
+		or (    $self->{'_is_in_with'}
+			and $self->{'_subquery_closing'}
+			and $self->{'_is_subquery'}
+			and ( $self->{'_is_subquery'} - $self->{'_cte_subquery_base'} ) % 2 == 0 )
+	  )
+	{
+		$self->_back( $token, $$last )
+		  if (
+				$self->{'_current_sql_stmt'} ne 'INSERT'
+			and !$self->{'_is_closing_function'}
+			and (
+				   !$self->{'_parenthesis_level'}
+				or !defined $self->_next_token
+				or uc( $self->_next_token ) eq 'AS'
+				or (    $#{ $self->{'_tokens'} } >= 1
+					and $self->{'_tokens'}->[1] eq ',' )
+			)
+		  );
+	}
+	$self->{'_is_subquery'}--
+	  if (
+			$self->{'_is_subquery'}
+		and $self->{'_subquery_closing'}
+		and defined $self->_next_token
+		and $#{ $self->{'_tokens'} } >= 1
+		and ( uc( $self->_next_token ) eq 'AS'
+			or $self->{'_tokens'}->[1] eq ',' )
+	  );
+	if ( $self->{'_is_in_create'} <= 1 ) {
+		my $next_tok = quotemeta( $self->_next_token );
+		$self->_new_line( $token, $$last )
+		  if (
+			defined $self->_next_token
+			and $self->_next_token !~
+/^(?:AS|IS|THEN|INTO|BETWEEN|ON|IN|FILTER|WITHIN|DESC|ASC|WITHOUT|CASCADE)$/i
+			and ( $self->_next_token !~ /^(AND|OR)$/i
+				or !$self->{'_is_in_if'} )
+			and $self->_next_token ne ')'
+			and $self->_next_token !~ /^:/
+			and $self->_next_token ne ';'
+			and $self->_next_token ne ','
+			and $self->_next_token ne '||'
+			and uc( $self->_next_token ) ne 'CONCAT'
+			and (  $self->_is_keyword( $self->_next_token )
+				or $self->_is_function( $self->_next_token ) )
+			and $self->{'_current_sql_stmt'} !~ /^(GRANT|REVOKE)$/
+			and !exists $self->{'dict'}->{'symbols'}{$next_tok}
+			and !$self->{'_is_in_over'}
+			and !$self->{'_is_in_cast'}
+			and !$self->{'_is_in_domain'}
+			and !$self->{'_is_in_merge'}
+		  );
+	}
+	return 0;
+}
+
+=head2 _comma
+
+Format a comma.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _comma {
+	my ( $self, $token, $last ) = @_;
+
+	my $add_newline = 0;
+
+	# Format INSERT with multiple values
+	if (    $self->{'_current_sql_stmt'} eq 'INSERT'
+		and $$last eq ')'
+	        and defined $self->_next_token()
+		and $self->_next_token eq '(' )
+	{
+		$self->_new_line( $token, $$last )
+		  if ( $self->{'comma'} eq 'start' );
+		$self->_add_token($token);
+		$self->_new_line( $token, $$last )
+		  if ( $self->{'comma'} eq 'end' );
+		return 1;
+	}
+	$self->{'_is_in_constraint'} = 0
+	  if ( $self->{'_is_in_constraint'} == 1 );
+	$self->{'_col_count'}++ if ( !$self->{'_is_in_function'} );
+	if (    ( $self->{'_is_in_over'} or $self->{'_has_order_by'} )
+		and !$self->{'_parenthesis_level'}
+		and !$self->{'_parenthesis_function_level'} )
+	{
+		$self->{'_is_in_over'}   = 0;
+		$self->{'_has_order_by'} = 0;
+		$self->_back( $token, $$last );
+	}
+	$add_newline = 1
+	  if (
+		   !$self->{'no_break'}
+		&& !$self->{'_is_in_generated'}
+		&& !$self->{'_is_in_function'}
+		&& !$self->{'_is_in_distinct'}
+		&& !$self->{'_is_in_array'}
+		&& (   $self->{'comma_break'}
+			|| $self->{'_current_sql_stmt'} ne 'INSERT' )
+		&& ( $self->{'_current_sql_stmt'} ne 'RAISE' )
+		&& (   $self->{'_current_sql_stmt'} !~ /^(FUNCTION|PROCEDURE)$/
+			|| $self->{'_fct_code_delimiter'} ne '' )
+		&& !$self->{'_is_in_where'}
+		&& !$self->{'_is_in_drop'}
+		&& !$self->{'_is_in_index'}
+		&& !$self->{'_is_in_aggregate'}
+		&& !$self->{'_is_in_alter'}
+		&& !$self->{'_is_in_publication'}
+		&& !$self->{'_is_in_call'}
+		&& !$self->{'_is_in_policy'}
+		&& !$self->{'_is_in_grouping'}
+		&& !$self->{'_is_in_partition'}
+		&& ( $self->{'_is_in_constraint'} <= 1 )
+		&& ( $self->{'_is_in_create'} <= 2 )
+		&& $self->{'_is_in_operator'} != 1
+		&& !$self->{'_has_order_by'}
+		&& $self->{'_current_sql_stmt'} !~ /^(GRANT|REVOKE)$/
+		&& (defined $self->_next_token and (
+			$self->_next_token !~ /^('$|\s*\-\-)/is
+			or
+			( $self->_next_token !~ /^'$/is and $self->{'no_comments'} )
+		    )
+		)
+		&& !$self->{'_parenthesis_function_level'}
+		&& (  !$self->{'_col_count'}
+			or $self->{'_col_count'} > ( $self->{'wrap_after'} - 1 ) )
+		|| ( $self->{'_is_in_with'} and !$self->{'wrap_after'} )
+	  );
+	$self->{'_col_count'} = 0
+	  if ( $self->{'_col_count'} > ( $self->{'wrap_after'} - 1 ) );
+	$add_newline = 0
+	  if ( $self->{'_is_in_using'} and $self->{'_parenthesis_level'} );
+	$add_newline = 0 if ( $self->{'no_break'} );
+
+	if ( $self->{'_is_in_with'} >= 1 && $self->_at_with_level ) {
+		$add_newline = 1 if ( !$self->{'wrap_after'} );
+	}
+	if (   $self->{'format_type'}
+		&& $self->{'_current_sql_stmt'} =~ /(FUNCTION|PROCEDURE)/i
+		&& $self->{'_is_in_create'} == 2 )
+	{
+		$add_newline = 1;
+	}
+	if ( $self->{'_is_in_alter'} && $self->{'_is_in_operator'} >= 2 ) {
+		$add_newline = 1
+		  if ( defined $self->_next_token
+			and $self->_next_token =~ /^(OPERATOR|FUNCTION)$/i );
+	}
+	$add_newline = 1 if ( $self->{'_is_in_returns_table'} );
+	$self->_new_line( $token, $$last )
+	  if ( $add_newline and $self->{'comma'} eq 'start' );
+	$self->_add_token($token);
+	$add_newline = 0
+	  if (  $self->{'_is_in_value'}
+		and $self->{'_parenthesis_level_value'} );
+	$add_newline = 0
+	  if ( $self->{'_is_in_function'} or $self->{'_is_in_statistics'} );
+	$add_newline = 0
+	  if (  defined $self->_next_token
+		and !$self->{'no_comments'}
+		and $self->_is_comment( $self->_next_token ) );
+	$add_newline = 0
+	  if (  defined $self->_next_token
+		and $self->_next_token =~ /KEYWCONST/ and $#{$self->{'_tokens'}} >= 1
+		and $self->{'_tokens'}[1] =~ /^(LANGUAGE|STRICT)$/i );
+	$add_newline = 1 if ( $self->{'_is_in_truncate'});
+	  if (
+			$add_newline
+		and $self->{'comma'} eq 'end'
+		and !$self->{'_is_in_merge'}
+		and (  $self->{'comma_break'}
+			|| ($self->{'_current_sql_stmt'} ne 'INSERT'
+		     		&& ($self->{'_current_sql_stmt'} ne 'DO UPDATE'
+					|| !$self->{'_parenthesis_level'})) )
+	  )
+	  {
+		$self->_new_line( $token, $$last );
+	  }
+	return 0;
+}
+
+=head2 _statement_end
+
+Format the end of a statement: a semicolon or a psql meta-command that executes the query buffer.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _statement_end {
+	my ( $self, $token, $last ) = @_;
+
+
+# statement separator or executing psql meta command (prefix 'g' includes all its variants)
+
+	# End of statement, remove the level stored by a USING clause
+	$self->_drop_using_level( $token, $$last );
+
+	$self->_new_line( $token, $$last )
+	  if ( $self->{'isolate_semicolon'}
+		and $token eq ';'
+		and $self->{'_is_in_block'} == -1
+		and index( $self->{'content'}, "\n",
+			$self->{'_stmt_start_offset'} ) >= 0 );
+
+	$self->_add_token($token);
+
+	if (  $token eq ';'
+		and $#{ $self->{'_is_in_case'} } >= 0
+		and uc($$last) ne 'CASE' ) {
+		$$last = $self->_set_last( $token, $$last );
+		return 1;
+	}
+
+	if ( $self->{'_is_in_type'} and $$last eq ')' ) {
+		$self->_reset_level( $token, $$last )
+		  if ( $self->{'_is_in_block'} == -1
+			&& !$self->{'_parenthesis_level'} );
+		$self->{'_is_in_type'}--;
+	}
+	if ( $self->{'_is_in_rule'} ) {
+		$self->_back( $token, $$last );
+	}
+	elsif ( $self->{'_is_in_return_query'} ) {
+		$self->_pop_level( $token, $$last );
+	}
+
+	# Initialize the statement related variables
+	$self->_reset_statement_state();
+
+	# Inside the code of a procedure, a semicolon does not end
+	# the CREATE PROCEDURE or DO statement
+	$self->{'_is_in_procedure'} = 0
+	  if ( !$self->{'_fct_code_delimiter'} );
+
+	if ( $self->{'_insert_values'} ) {
+		if (    $self->{'_is_in_block'} == -1
+			and !$self->{'_is_in_declare'}
+			and !$self->{'_fct_code_delimiter'} )
+		{
+			$self->_reset_level( $token, $$last );
+		}
+		elsif ( $self->{'_is_in_block'} == -1
+			and $self->{'_current_sql_stmt'} eq 'INSERT'
+			and !$self->{'_is_in_create'}
+			and !$self->{'_is_in_create_function'} )
+		{
+			$self->_back( $token, $$last );
+			$self->_pop_level( $token, $$last );
+		}
+		else {
+			$self->_set_level( $self->_pop_level( $token, $$last ),
+				$token, $$last );
+		}
+		$self->{'_insert_values'} = 0;
+	}
+	$self->{'_current_sql_stmt'} = '';
+	$self->{'break'} = "\n" unless ( $self->{'spaces'} != 0 );
+
+	$self->_new_line( $token, $$last );
+
+	# Add an additional newline after ; when we are not in a function
+	if (    $self->{'_is_in_block'} == -1
+		and !$self->{'_is_in_work'}
+		and !$self->{'_language_sql'}
+		and !$self->{'_is_in_declare'} )
+	{
+		$self->{'_new_line'} = 0;
+		$self->_new_line( $token, $$last );
+		$self->{'stmt_number'}++;
+		$self->{'content'} .=
+		  "-- Statement # $self->{ 'stmt_number' }\n"
+		  if ( $self->{'numbering'} and $#{ $self->{'_tokens'} } > 0 );
+	}
+
+ # End of statement; remove all indentation when we are not in a BEGIN/END block
+	if (   !$self->{'_is_in_declare'}
+		and $self->{'_is_in_block'} == -1
+		and !$self->{'_fct_code_delimiter'}
+		and !$self->{'_is_in_exception'} )
+	{
+		$self->_reset_level( $token, $$last );
+	}
+	elsif (
+		!$self->{'_language_sql'}
+		and ( not defined $self->_next_token
+			or $self->_next_token !~ /^INSERT$/ )
+		and !$self->{'_is_in_exception'}
+	  )
+	{
+		if ( $#{ $self->{'_level_stack'} } == -1 ) {
+			$self->_set_level(
+				( $self->{'_is_in_declare'} )
+				? 1
+				: ( $self->{'_is_in_block'} + 1 ),
+				$token, $$last
+			);
+		}
+		else {
+			$self->_set_level( $self->{'_level_stack'}[-1],
+				$token, $$last );
+		}
+	}
+	$self->{'_stmt_started'} = 0;
+	$$last = $self->_set_last( $token, $$last );
+	return 0;
+}
+
+
+=head2 _sql_clause
+
+Format the FROM, WHERE, SET, RETURNING, HAVING and VALUES keywords.
+
+The last token of the main loop is passed by reference, returns 1 when
+the main loop must go to the next token.
+
+=cut
+
+sub _sql_clause {
+	my ( $self, $token, $last ) = @_;
+
+	if (    uc($token) eq 'FROM'
+		and $self->{'_has_order_by'}
+		and !$self->{'_parenthesis_level'} )
+	{
+		$self->_back( $token, $$last ) if ( $self->{'_has_order_by'} );
+	}
+
+	$self->{'no_break'}   = 0;
+	$self->{'_col_count'} = 0;
+	$self->{'_is_in_set'} = 1
+	if ( uc($token) eq 'SET'
+		&& $self->{'_current_sql_stmt'} !~ /^(UPDATE|INSERT)$/i );
+		
+	$self->{'_is_in_returning'} = 1 if ( uc($token) eq 'RETURNING' );
+
+	# special cases for create partition statement
+	if (    uc($token) eq 'VALUES' && defined $$last
+		and $$last =~ /^(FOR|IN)$/i )
+	{
+		$self->_add_token($token);
+		$self->{'no_break'} = 1;
+		$$last = $self->_set_last( $token, $$last );
+		return 1;
+	}
+	# INSERT ... DEFAULT VALUES: no list of values follows, keep it
+	# on the line of the INSERT. What follows, like a RETURNING
+	# clause, starts a new line and the level is increased like
+	# after the VALUES of a list of values, RETURNING goes back.
+	elsif ( uc($token) eq 'VALUES' && defined $$last
+		and uc($$last) eq 'DEFAULT' )
+	{
+		$self->_add_token($token);
+		$self->_new_line( $token, $$last )
+		  if (  defined $self->_next_token
+			and $self->_next_token !~ /^[;\)]$/
+			and !$self->{'wrap_after'}
+			and !$self->{'compact_clause_body'} );
+		$self->_over( $token, $$last );
+		$$last = $self->_set_last( $token, $$last );
+		return 1;
+	}
+	elsif ( uc($token) eq 'FROM' && defined $$last
+		and uc($$last) eq 'VALUES' )
+	{
+		$self->_add_token($token);
+		$$last = $self->_set_last( $token, $$last );
+		return 1;
+	}
+
+	# Case of DISTINCT FROM clause
+	if ( uc($token) eq 'FROM' ) {
+		if (   uc($$last) eq 'DISTINCT'
+			|| $self->{'_is_in_fetch'}
+			|| $self->{'_is_in_alter'}
+			|| $self->{'_is_in_conversion'}
+			|| $self->{'_is_in_set'} )
+		{
+			$self->_add_token($token);
+			$$last = $self->_set_last( $token, $$last );
+			$self->{'_is_in_set'} = 0;
+			return 1;
+		}
+		$self->{'_is_in_from'}++
+		  if ( !$self->{'_is_in_function'}
+			&& !$self->{'_is_in_partition'} );
+
+		# FROM clause of a subquery in the arguments of a function,
+		# not FROM in extract(year FROM d): on a new line at the
+		# level of the SELECT of the subquery, the indentation of
+		# the line is set once FROM is written.
+		if ( $self->{'_is_in_function'} and $self->_at_subquery_top ) {
+			my $cl = $self->{'_subquery_stack'}[-1]{'clause_level'};
+			if ( defined $cl ) {
+				$self->_json_layout_break( $cl, $token, $$last );
+			}
+			else {
+				$self->_new_line( $token, $$last );
+			}
+		}
+	}
+
+	if ( uc($token) eq 'WHERE' && !$self->{'_is_in_filter'} ) {
+		$self->_back( $token, $$last )
+		  if ( $self->{'_has_over_in_join'} );
+		$self->{'_is_in_where'}++;
+		$self->{'_is_in_from'}-- if ( $self->{'_is_in_from'} );
+		$self->{'_is_in_join'}       = 0;
+		$self->{'_has_over_in_join'} = 0;
+	}
+	elsif ( !$self->{'_is_in_function'} ) {
+		$self->{'_is_in_where'}-- if ( $self->{'_is_in_where'} );
+	}
+
+	if ( uc($token) eq 'SET' and $self->{'_is_in_create'} ) {
+
+		# Add newline before SET statement in function header
+		$self->_new_line( $token, $$last )
+		  if ( not defined $$last or $$last !~ /^(DELETE|UPDATE)$/i );
+	}
+	elsif ( uc($token) eq 'WHERE'
+		and $self->{'_current_sql_stmt'} eq 'DELETE' )
+	{
+		$self->_new_line( $token, $$last );
+		$self->_add_token($token);
+		$self->_over( $token, $$last );
+		$$last                  = $self->_set_last( $token, $$last );
+		$self->{'_is_in_join'} = 0;
+		$$last                  = $self->_set_last( $token, $$last );
+		return 1;
+	}
+	elsif ( uc($token) eq 'SET'
+		and defined $$last
+		and uc($$last) eq 'UPDATE'
+		and !$self->_is_keyword( $self->_next_token() ) )
+	{
+		$self->{'_is_in_index'} = 0;
+		$self->{'_is_in_from'}  = 0;
+		$self->_add_token($token);
+		$self->_new_line( $token, $$last ) if (!$self->{'_is_in_merge'});
+		$self->_over( $token, $$last );
+		$$last = $self->_set_last( $token, $$last );
+		return 1;
+	}
+	elsif (
+		uc($token) ne 'FROM'
+		or (    !$self->{'_is_in_function'}
+			and !$self->{'_is_in_statistics'}
+			and $self->{'_current_sql_stmt'} !~ /(DELETE|REVOKE)/ )
+	  )
+	{
+		if ( !$self->{'_is_in_filter'}
+			and ( uc($token) ne 'SET' or !$self->{'_is_in_index'} ) )
+		{
+			$self->_back( $token, $$last )
+			  if (
+				(
+					uc($token) ne 'VALUES'
+					or $self->{'_current_sql_stmt'} ne 'INSERT'
+					and $$last ne "'"
+				)
+				and (  uc($token) ne 'WHERE'
+					or $self->{'_is_in_with'} < 2
+					or $self->{'_level'} > 1 )
+			  );
+			if (    uc($token) eq 'WHERE'
+				and $self->{'_is_in_function'}
+				and $self->{'_is_subquery'} <= 2 )
+			{
+				$self->_over( $token, $$last );
+			}
+
+			# WHERE or HAVING clause of a subquery in the arguments
+			# of a function: at the level of its SELECT
+			if (    $token =~ /^(?:WHERE|HAVING)$/i
+				and $self->{'_is_in_function'}
+				and $self->_at_subquery_top )
+			{
+				my $cl = $self->{'_subquery_stack'}[-1]{'clause_level'};
+				$self->_set_level( $cl, $token, $$last ) if ( defined $cl );
+			}
+			$self->_new_line( $token, $$last )
+			  if ( !$self->{'_is_in_rule'}
+				and !$self->{'_is_in_merge'}
+				and
+				( uc($$last) ne 'DEFAULT'
+					or !defined $self->_next_token
+					or $self->_next_token() ne ';' )
+			  );
+		}
+	}
+	else {
+		if (
+				uc($token) eq 'FROM'
+			and $self->{'_is_in_sub_query'}
+			and !grep( /^\Q${$last}\E$/i, @extract_keywords )
+			and
+			( $self->{'_insert_values'} or $self->{'_is_in_function'} )
+			and (
+				!$self->{'_is_in_function'}
+				or !grep( /^$self->{ '_current_function' }$/,
+					@have_from_clause )
+			)
+		  )
+		{
+			$self->_new_line( $token, $$last );
+			$self->_back( $token, $$last );
+		}
+		if ( uc($token) eq 'FROM' ) {
+			$self->{'_current_function'} = '';
+		}
+		$self->_add_token($token);
+		$$last = $self->_set_last( $token, $$last );
+		return 1;
+	}
+
+	if (
+			uc($token) eq 'VALUES'
+		and !$self->{'_is_in_rule'}
+		and !$self->{'comma_break'}
+		and !$self->{'_is_in_merge'}
+		and ( $self->{'_current_sql_stmt'} eq 'INSERT' or $$last eq '(' )
+	  )
+	{
+		$self->_over( $token, $$last )
+		if (uc($token) ne 'VALUES' || $self->{'_current_sql_stmt'} ne 'INSERT' || $self->{'_current_full_sql_stmt'} !~ /\) , \(/);
+
+		if ( $self->{'_current_sql_stmt'} eq 'INSERT' or $$last eq '(' )
+		{
+			$self->{'_insert_values'} = 1;
+			$self->_push_level( $self->{'_level'}, $token, $$last );
+		}
+	}
+
+	if ( !$self->{'_is_in_merge'} and uc($token) eq 'VALUES' and $$last eq '(' ) {
+		$self->{'_is_in_value'} = 1;
+	}
+
+	if ( uc($token) eq 'WHERE' ) {
+		$self->_add_token( $token, $$last );
+		$self->{'_is_in_value'}             = 0;
+		$self->{'_parenthesis_level_value'} = 0;
+	}
+	else {
+		$self->_add_token($token);
+	}
+
+	if ( uc($token) eq 'VALUES' and $$last eq '(' ) {
+		$self->_over( $token, $$last );
+	}
+	elsif (uc($token) eq 'SET'
+		&& $self->{'_current_sql_stmt'} eq 'UPDATE' )
+	{
+		$self->_new_line( $token, $$last )
+		  if ( !$self->{'wrap_after'}
+			and !$self->{'compact_clause_body'} );
+		$self->_over( $token, $$last );
+	}
+	elsif (
+			!$self->{'_is_in_over'}
+		and !$self->{'_is_in_filter'}
+		and (  uc($token) ne 'SET'
+			or $self->{'_current_sql_stmt'} eq 'UPDATE' )
+	  )
+	{
+		if (
+				defined $self->_next_token
+			and $self->_next_token !~ /\(|;/
+			and ( $self->_next_token !~ /^(UPDATE|KEY|NO)$/i
+				|| uc($token) eq 'WHERE' )
+		  )
+		{
+			$self->_new_line( $token, $$last )
+			  if ( !$self->{'wrap_after'}
+				and !$self->{'compact_clause_body'} );
+			$self->_over( $token, $$last );
+		}
+	}
+	return 0;
+}
+
 
 =head2 _plpgsql_declare
 
