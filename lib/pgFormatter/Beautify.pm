@@ -289,39 +289,16 @@ s/([\n\r])\s+([EU]*'(?:[^']*)')/$1 . ($self->{ 'space' } x $self->{ 'spaces' }) 
 		$self->_escape_estring_quotes();
 	}
 
-	# Replace any '' by PGFESCQ1
-	while ( $self->{'query'} =~ s/([^'])''([^'])/$1PGFESCQ1$2/s ) { }
-
-	# Replace any '''' by PGFESCQ1PGFESCQ1
-	while ( $self->{'query'} =~ s/([^'])''''([^'])/$1PGFESCQ1PGFESCQ1$2/s ) { }
-
-	# Replace the '' left in the complete strings, like '''a''', by PGFESCQ1.
-	# The strings are read from left to right, the replacements below can not
-	# tell the end of a string from the start of the next one. Hide the quotes
-	# of the dollar quoted constants on a single line, they are restored with
-	# the ones of the comments. A code body, after AS or DO, is searched.
-	$self->{'query'} =~ s{(
-			  --[^\n]*
-			| /\*.*?\*/
-			| "[^"]*"
-			| \b(?:AS|DO|DO\s+LANGUAGE\s+\w+)\s+\$(?!\d)\w*\$
-			| (?<![\w\$])(\$(?!\d)\w*\$)[^\n]*?\2
-			| '(?>[^']+|'')*'
-		)}{
-			my $str = $1;
-			$str =~ s/(?<=.)''(?=.)/PGFESCQ1/gs if ( $str =~ m/^'.+'$/s );
-			$str =~ s/'/SNGLQUOTE/g if ( $str =~ m/^\$/ );
-			$str;
-		}gisex;
-
-	# Replace any '...''' by '.*PGFESCQ1'
-	while ( $self->{'query'} =~ s/([^']'[^']+)''('[^'])/$1PGFESCQ1$2/s ) { }
-
-	# Replace any '''...' by 'PGFESCQ1.*'
-	while ( $self->{'query'} =~ s/([^']')''([^']+'[^'])/$1PGFESCQ1$2/s ) { }
-
-	# Replace any multiline '''...''' by 'PGFESCQ1...PGFESCQ1'
-	$self->{'query'} =~ s/([^']')''([^']*)''('[^']|$)/$1PGFESCQ1$2PGFESCQ1$3/sg;
+	# Replace the '' of the string constants by PGFESCQ1. The query is read
+	# from left to right, following the PostgreSQL rules: inside a string
+	# constant, '' is an escaped quote and a single ' ends the constant, so
+	# a constant whose text ends with escaped quotes, like 'a '''', is never
+	# split into several constants. Comments, quoted identifiers and dollar
+	# quoted constants are skipped, the quotes they contain are not those of
+	# the code. In the code body of a function or of a DO block, after AS or
+	# DO, the constants are still searched. The quotes of the dollar quoted
+	# constants are hidden, they are restored with the ones of the comments.
+	$self->{'query'} = $self->_protect_string_quotes( $self->{'query'} );
 
 	# Replace any "" by PGFESCQ2
 	while ( $self->{'query'} =~ s/([^"])""([^"])/$1PGFESCQ2$2/s ) { }
@@ -500,6 +477,135 @@ s/AS ('[^\']+')(?:\s*,\s*('[^\']+'|AAKEYWCONST\d+AA))?/AS CODEPARTB${i}CODEPARTB
 	$self->_quote_comment_stmt( \$self->{'query'} );
 
 	return $self->{'query'};
+}
+
+=head2 _protect_string_quotes
+
+Replace the doubled quotes '' inside the string constants of a query by
+PGFESCQ1, so that the constants are later recognized as a whole and are
+not split into several ones. The query is read from left to right,
+following the PostgreSQL rules: inside a string constant opened by a
+single quote, '' is an escaped quote and a single ' ends the constant. A
+constant whose text ends with escaped quotes, like 'a '''', is therefore
+never split. Comments, quoted identifiers and dollar quoted constants are
+skipped: the quotes they contain are not those of the code. In the code
+body introduced by AS (function body) or DO (anonymous block), the string
+constants are still searched. The quotes inside a dollar quoted constant
+are hidden by SNGLQUOTE, they are restored with the ones of the comments.
+
+=cut
+
+sub _protect_string_quotes {
+	my ( $self, $q, $in_body ) = @_;
+
+	my $out = '';
+	my $len = length $q;
+	my $i   = 0;
+	while ( $i < $len ) {
+		my $c = substr( $q, $i, 1 );
+
+		# line comment: hide its quotes, they are not those of the code and
+		# are restored with the ones of the dollar quoted constants
+		if ( $c eq '-' and substr( $q, $i, 2 ) eq '--' ) {
+			my $e = index( $q, "\n", $i );
+			$e = $len if $e < 0;
+			my $comment = substr( $q, $i, $e - $i );
+			$comment =~ s/'/SNGLQUOTE/g;
+			$out .= $comment;
+			$i = $e;
+			next;
+		}
+
+		# C style comment
+		if ( $c eq '/' and substr( $q, $i, 2 ) eq '/*' ) {
+			my $e = index( $q, '*/', $i + 2 );
+			$e = ( $e < 0 ) ? $len : $e + 2;
+			my $comment = substr( $q, $i, $e - $i );
+			$comment =~ s/'/SNGLQUOTE/g;
+			$out .= $comment;
+			$i = $e;
+			next;
+		}
+
+		# quoted identifier
+		if ( $c eq '"' ) {
+			my $e = $i + 1;
+			while ( $e < $len and substr( $q, $e, 1 ) ne '"' ) { $e++ }
+			$e++ if $e < $len;
+			$out .= substr( $q, $i, $e - $i );
+			$i = $e;
+			next;
+		}
+
+		# dollar quote delimiter, not in an identifier (price$net) nor a
+		# number (1$f$), and not a MySQL DELIMITER directive
+		if ( $c eq '$'
+			and ( $i == 0 or substr( $q, $i - 1, 1 ) !~ /[\w\$]/ )
+			and substr( $q, $i ) =~ /^(\$(?!\d)\w*\$)/ )
+		{
+			my $tok   = $1;
+			my $close = index( $q, $tok, $i + length($tok) );
+			if ( $close < 0 ) {
+				$out .= $tok;
+				$i += length($tok);
+				next;
+			}
+			my $content = substr( $q, $i + length($tok), $close - $i - length($tok) );
+
+			# code body of a function or of a DO block: its constants are
+			# still searched
+			if ( $in_body or substr( $out, -200 ) =~ /(?:\bAS|\bDO(?:\s+LANGUAGE\s+\w+)?)\s+\z/is ) {
+				$out .= $tok . $self->_protect_string_quotes( $content, 1 ) . $tok;
+			}
+			else {
+				$content =~ s/'/SNGLQUOTE/g;
+				$out .= $tok . $content . $tok;
+			}
+			$i = $close + length($tok);
+			next;
+		}
+
+		# string constant: '' is an escaped quote, a single ' ends it
+		if ( $c eq "'" ) {
+			my $start = $i;
+			$i++;
+			while ( $i < $len ) {
+				if ( substr( $q, $i, 1 ) eq "'" ) {
+					if ( $i + 1 < $len and substr( $q, $i + 1, 1 ) eq "'" ) {
+						$i += 2;
+					}
+					else {
+						$i++;
+						last;
+					}
+				}
+				else {
+					$i++;
+				}
+			}
+			my $str = substr( $q, $start, $i - $start );
+			if ( length($str) >= 2 and substr( $str, -1 ) eq "'" ) {
+				my $inner = substr( $str, 1, -1 );
+				if ( $inner eq '' ) {
+
+					# empty string constant
+					$out .= 'PGFESCQ1';
+				}
+				else {
+					$inner =~ s/''/PGFESCQ1/g;
+					$out .= "'" . $inner . "'";
+				}
+			}
+			else {
+				$out .= $str;
+			}
+			next;
+		}
+
+		$out .= $c;
+		$i++;
+	}
+	return $out;
 }
 
 =head2 _hide_dollar_constants
