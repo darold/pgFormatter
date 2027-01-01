@@ -1093,6 +1093,7 @@ BEGIN
 END;
 $$;
 ROLLBACK;
+
 --source constants
 BEGIN;
 MERGE INTO target t
@@ -2025,6 +2026,7 @@ ORDER BY
     tid,
     val;
 ROLLBACK;
+
 -- same with a constant qual
 BEGIN;
 MERGE INTO pa_target t
@@ -2045,6 +2047,7 @@ ORDER BY
     tid,
     val;
 ROLLBACK;
+
 -- try updating the partition key column
 BEGIN;
 DO $$
@@ -2071,6 +2074,7 @@ ORDER BY
     tid,
     val;
 ROLLBACK;
+
 -- as above, but blocked by BEFORE DELETE ROW trigger
 BEGIN;
 CREATE FUNCTION trig_fn ()
@@ -2109,6 +2113,7 @@ ORDER BY
     tid,
     val;
 ROLLBACK;
+
 -- as above, but blocked by BEFORE INSERT ROW trigger
 BEGIN;
 CREATE FUNCTION trig_fn ()
@@ -2147,6 +2152,7 @@ ORDER BY
     tid,
     val;
 ROLLBACK;
+
 -- test RLS enforcement
 BEGIN;
 ALTER TABLE pa_target ENABLE ROW LEVEL SECURITY;
@@ -2158,8 +2164,11 @@ MERGE INTO pa_target t
         WHEN MATCHED THEN
             UPDATE SET tid = tid - 1;
 ROLLBACK;
+
 DROP TABLE pa_source;
+
 DROP TABLE pa_target CASCADE;
+
 -- Sub-partitioning
 CREATE TABLE pa_target (
     logts timestamp,
@@ -2168,20 +2177,27 @@ CREATE TABLE pa_target (
     val text
 )
 PARTITION BY RANGE (logts);
+
 CREATE TABLE part_m01 PARTITION OF pa_target
 FOR VALUES FROM ('2017-01-01') TO ('2017-02-01')
 PARTITION BY LIST (tid);
+
 CREATE TABLE part_m01_odd PARTITION OF part_m01
 FOR VALUES IN (1, 3, 5, 7, 9) WITH (autovacuum_enabled = OFF);
+
 CREATE TABLE part_m01_even PARTITION OF part_m01
 FOR VALUES IN (2, 4, 6, 8) WITH (autovacuum_enabled = OFF);
+
 CREATE TABLE part_m02 PARTITION OF pa_target
 FOR VALUES FROM ('2017-02-01') TO ('2017-03-01')
 PARTITION BY LIST (tid);
+
 CREATE TABLE part_m02_odd PARTITION OF part_m02
 FOR VALUES IN (1, 3, 5, 7, 9) WITH (autovacuum_enabled = OFF);
+
 CREATE TABLE part_m02_even PARTITION OF part_m02
 FOR VALUES IN (2, 4, 6, 8) WITH (autovacuum_enabled = OFF);
+
 CREATE TABLE pa_source (
     sid integer,
     delta float
@@ -2189,6 +2205,7 @@ CREATE TABLE pa_source (
 WITH (
     autovacuum_enabled = OFF
 );
+
 -- insert many rows to the source table
 INSERT INTO pa_source
 SELECT
@@ -2196,6 +2213,7 @@ SELECT
     id * 10
 FROM
     generate_series(1, 14) AS id;
+
 -- insert a few rows in the target table (odd numbered tid)
 INSERT INTO pa_target
 SELECT
@@ -2205,6 +2223,7 @@ SELECT
     'initial'
 FROM
     generate_series(1, 9, 3) AS id;
+
 INSERT INTO pa_target
 SELECT
     '2017-02-28',
@@ -2213,6 +2232,7 @@ SELECT
     'initial'
 FROM
     generate_series(2, 9, 3) AS id;
+
 -- try simple MERGE
 BEGIN;
 MERGE INTO pa_target t

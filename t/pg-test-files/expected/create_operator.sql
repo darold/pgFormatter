@@ -153,6 +153,7 @@ CREATE OPERATOR schema_op1.#*# (
     PROCEDURE = factorial
 );
 ROLLBACK;
+
 -- Should fail. SETOF type functions not allowed as argument (testing leftarg)
 BEGIN TRANSACTION;
 CREATE OPERATOR #*# (
@@ -160,6 +161,7 @@ CREATE OPERATOR #*# (
     PROCEDURE = factorial
 );
 ROLLBACK;
+
 -- Should fail. SETOF type functions not allowed as argument (testing rightarg)
 BEGIN TRANSACTION;
 CREATE OPERATOR #*# (
@@ -167,6 +169,7 @@ CREATE OPERATOR #*# (
     PROCEDURE = factorial
 );
 ROLLBACK;
+
 -- Should work. Sample text-book case
 BEGIN TRANSACTION;
 CREATE OR REPLACE FUNCTION fn_op2 (boolean, boolean)
@@ -193,20 +196,24 @@ CREATE OPERATOR === (
     MERGES
 );
 ROLLBACK;
+
 -- Should fail. Invalid attribute
 CREATE OPERATOR #@%# (
     RIGHTARG = int8,
     PROCEDURE = factorial,
     invalid_att = int8
 );
+
 -- Should fail. At least rightarg should be mandatorily specified
 CREATE OPERATOR #@%# (
     PROCEDURE = factorial
 );
+
 -- Should fail. Procedure should be mandatorily specified
 CREATE OPERATOR #@%# (
     RIGHTARG = int8
 );
+
 -- Should fail. CREATE OPERATOR requires USAGE on TYPE
 BEGIN TRANSACTION;
 CREATE ROLE regress_rol_op3;

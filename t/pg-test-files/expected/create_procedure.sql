@@ -299,16 +299,20 @@ DROP PROCEDURE ptest10 (out int, int, int);
 DROP PROCEDURE ptest10 (int, int, int);
 -- now this would work
 ROLLBACK;
+
 BEGIN;
 DROP PROCEDURE ptest10 (IN int, int, int);
 \df ptest10
 DROP PROCEDURE ptest10 (int, int, int);
 -- now this would work
 ROLLBACK;
+
 -- various error cases
 CALL version();
+
 -- error: not a procedure
 CALL sum(1);
+
 -- error: not a procedure
 CREATE PROCEDURE ptestx ()
 LANGUAGE SQL
@@ -317,6 +321,7 @@ AS $$
     INSERT INTO cp_test
         VALUES (1, 'a')
 $$;
+
 CREATE PROCEDURE ptestx ()
 LANGUAGE SQL
 STRICT
@@ -324,51 +329,81 @@ AS $$
     INSERT INTO cp_test
         VALUES (1, 'a')
 $$;
+
 CREATE PROCEDURE ptestx (a VARIADIC int[], b OUT int)
 LANGUAGE SQL
 AS $$
     SELECT
         a[1]
 $$;
+
 CREATE PROCEDURE ptestx (a int DEFAULT 42, b OUT int)
 LANGUAGE SQL
 AS $$
     SELECT
         a
 $$;
+
 ALTER PROCEDURE ptest1 (text) STRICT;
+
 ALTER FUNCTION ptest1 (text) VOLATILE;
+
 -- error: not a function
 ALTER PROCEDURE cp_testfunc1 (int) VOLATILE;
+
 -- error: not a procedure
 ALTER PROCEDURE nonexistent () VOLATILE;
+
 DROP FUNCTION ptest1 (text);
+
 -- error: not a function
 DROP PROCEDURE cp_testfunc1 (int);
+
 -- error: not a procedure
 DROP PROCEDURE nonexistent ();
+
 -- privileges
 CREATE USER regress_cp_user1;
+
 GRANT INSERT ON cp_test TO regress_cp_user1;
+
 REVOKE EXECUTE ON PROCEDURE ptest1 (text) FROM PUBLIC;
+
 SET ROLE regress_cp_user1;
+
 CALL ptest1 ('a');
+
 -- error
 RESET ROLE;
+
 GRANT EXECUTE ON PROCEDURE ptest1 (text) TO regress_cp_user1;
+
 SET ROLE regress_cp_user1;
+
 CALL ptest1 ('a');
+
 -- ok
 RESET ROLE;
+
 -- ROUTINE syntax
 ALTER ROUTINE cp_testfunc1 (int) RENAME TO cp_testfunc1a;
+
 ALTER ROUTINE cp_testfunc1a RENAME TO cp_testfunc1;
+
 ALTER ROUTINE ptest1 (text) RENAME TO ptest1a;
+
 ALTER ROUTINE ptest1a RENAME TO ptest1;
+
 DROP ROUTINE cp_testfunc1 (int);
+
 -- cleanup
 DROP PROCEDURE ptest1;
+
 DROP PROCEDURE ptest1s;
+
 DROP PROCEDURE ptest2;
+
 DROP TABLE cp_test;
+
 DROP USER regress_cp_user1;
+

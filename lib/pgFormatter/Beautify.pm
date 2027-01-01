@@ -4141,7 +4141,10 @@ sub beautify {
 			$self->{'_is_in_domain'}               = 0;
 			$self->{'_is_in_function'}             = 0;
 			$self->{'_current_function'}           = '';
-			$self->{'_is_in_prodedure'}            = 0;
+			# Inside the code of a procedure, a semicolon does not end
+			# the CREATE PROCEDURE or DO statement
+			$self->{'_is_in_procedure'} = 0
+			  if ( !$self->{'_fct_code_delimiter'} );
 			$self->{'_is_in_index'}                = 0;
 			$self->{'_is_in_statistics'}           = 0;
 			$self->{'_is_in_cast'}                 = 0;

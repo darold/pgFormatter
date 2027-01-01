@@ -6592,6 +6592,7 @@ SELECT
 FROM
     generate_series(1, 3);
 COMMIT;
+
 -- the same with savepoints, including one rolled back after the check whose
 -- cast caught the error had already succeeded
 BEGIN;
@@ -6599,24 +6600,31 @@ SAVEPOINT s1;
 INSERT INTO fk_err_fk
     VALUES (ROW (97)::fk_err_vch);
 ROLLBACK TO SAVEPOINT s1;
+
 INSERT INTO fk_err_fk
 SELECT
     ROW (2)::fk_err_vch
 FROM
     generate_series(1, 3);
+
 SAVEPOINT s2;
+
 INSERT INTO fk_err_fk
 SELECT
     ROW (1)::fk_err_vch
 FROM
     generate_series(1, 3);
+
 ROLLBACK TO SAVEPOINT s2;
+
 INSERT INTO fk_err_fk
 SELECT
     ROW (1)::fk_err_vch
 FROM
     generate_series(1, 3);
+
 COMMIT;
+
 SELECT
     a,
     count(*)
@@ -6626,11 +6634,17 @@ GROUP BY
     a
 ORDER BY
     a;
+
 DROP TABLE fk_err_fk, fk_err_pk;
+
 DROP CAST(fk_err_vch AS int);
+
 DROP FUNCTION fk_err_vcast (fk_err_vch);
+
 DROP TYPE fk_err_vch;
+
 DROP ROLE regress_fk_err_role;
+
 --
 -- Cache invalidation arriving during a fast-path check.
 --

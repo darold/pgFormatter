@@ -171,19 +171,23 @@ SELECT
 FROM
     temptest;
 COMMIT;
+
 SELECT
     *
 FROM
     temptest;
+
 -- ON COMMIT is only allowed for TEMP
 CREATE TABLE temptest (
     col int
 ) ON COMMIT DELETE ROWS;
+
 CREATE TABLE temptest (
     col
 ) ON COMMIT DELETE ROWS AS
 SELECT
     1;
+
 -- Test foreign keys
 BEGIN;
 CREATE TEMP TABLE temptest1 (
