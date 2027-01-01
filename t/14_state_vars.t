@@ -21,10 +21,13 @@ my %not_state = (
 
 my %declared = ();
 foreach my $var (@pgFormatter::Beautify::STATE_VARS) {
-	my ( $name, $value, $scope ) = @$var;
+	my ( $name, $value, $scope, $category ) = @$var;
 	ok( !$declared{$name}, "$name declared once" );
 	like( $scope, qr/^(?:call|statement)$/, "scope of $name" );
-	ok( !defined $value or !ref($value) or ref($value) eq 'ARRAY',
+	ok( defined $category
+		  && exists $pgFormatter::Beautify::STATE_CATEGORIES{$category},
+		"category of $name" );
+	ok( !defined $value || !ref($value) || ref($value) eq 'ARRAY',
 		"default value of $name" );
 	$declared{$name} = 1;
 }
