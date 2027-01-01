@@ -1109,7 +1109,7 @@ sub tokenize_sql {
 		|
 		\/\/			# mysql delimiter ( $$ is handled later with PG code delimiters )
 		|
-		(?:\d+(?:\.\d*)?|\.\d+)e[-+]\d+	# scientific notation with exponents, also 4664.E+5
+		(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)e[-+]\d[\d_]*	# scientific notation with exponents, also 4664.E+5
 		|
 		(?:COPY\s+(?:[^\s;(]+(?:\s*\([^)]*\))?|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))\s+FROM\s+(?:STDIN|STDOUT)\b[^;]*;.*?^\\\.[\ \t]*$)	# COPY FROM STDIN and its data, up to the \. line
 
@@ -1158,7 +1158,7 @@ sub tokenize_sql {
 		|
 		(?:<>|<=>|>=|<=|=>|==|!=|:=|=|!|<<|>>|<|>|\|\||\||&&|&|\-|\+|\*(?!/)|/(?!\*)|\%|~|\^|\?) # operators and tests
 		|
-		\.\d+(?:e[\+\-]?\d+)?          # number without a leading zero, like .5
+		\.\d[\d_]*(?:e[\+\-]?\d[\d_]*)?          # number without a leading zero, like .5
 		|
 		[\[\]\(\),;.]            # punctuation (parenthesis, comma)
 		|
