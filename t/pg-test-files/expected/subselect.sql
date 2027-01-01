@@ -2765,7 +2765,7 @@ FROM ( SELECT DISTINCT ON (a)
 WHERE
     a = ROW (1.0)::t_rec;
 -- Simple CASE: the arg is compared by each WHEN, so the same rules apply.
--- The relabeled arg is compared by oid's =, not the grouping eqop.
+-- The relabeled arg is compared by oid's "=", not the grouping eqop.
 EXPLAIN (
     COSTS OFF
 )

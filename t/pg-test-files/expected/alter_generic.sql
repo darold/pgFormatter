@@ -412,7 +412,7 @@ ALTER OPERATOR @+@ (int4, int4) SET SCHEMA alt_nsp2;
 
 -- failed (not owner)
 -- can't test this: the error message includes the raw oid of namespace
--- ALTER OPERATOR  @-@ (int4, int4) SET SCHEMA alt_nsp2;   -- failed (name conflict)
+-- ALTER OPERATOR @-@(int4, int4) SET SCHEMA alt_nsp2;   -- failed (name conflict)
 RESET SESSION AUTHORIZATION;
 
 SELECT
@@ -928,7 +928,7 @@ DROP OPERATOR FAMILY alt_opf17
     USING btree;
 
 -- Should fail. Ensure that DROP requests for missing OPERATOR / FUNCTIONS
--- return appropriate message in ALTER OPERATOR FAMILY ... DROP OPERATOR  / FUNCTION
+-- return appropriate message in ALTER OPERATOR FAMILY ... DROP OPERATOR / FUNCTION
 CREATE OPERATOR FAMILY alt_opf18
     USING btree;
 

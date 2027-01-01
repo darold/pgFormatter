@@ -243,7 +243,8 @@ SELECT
 copy test3 from stdin\; copy test3 from stdin\; select 1; -- 0 1
 1
 \.
-2.
+2
+\.
 SELECT
     *
 FROM

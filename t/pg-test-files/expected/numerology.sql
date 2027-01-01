@@ -102,7 +102,7 @@ SELECT
     0.0a;
 
 SELECT
-    .0 a;
+    .0a;
 
 SELECT
     0.0e1a;
@@ -171,7 +171,7 @@ SELECT
     1_000.;
 
 SELECT
-    .000 _005;
+    .000_005;
 
 SELECT
     1_000.5e0_1;

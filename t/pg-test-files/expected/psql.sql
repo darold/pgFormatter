@@ -2639,27 +2639,29 @@ REVOKE ALL ON DOMAIN regress_zeropriv_domain FROM CURRENT_USER, PUBLIC;
 \dD+ regress_zeropriv_domain
 CREATE PROCEDURE regress_zeropriv_proc ()
 LANGUAGE sql
-AS ''
-;
-    REVOKE ALL ON PROCEDURE regress_zeropriv_proc () FROM CURRENT_USER, PUBLIC;
-    \df+ regress_zeropriv_proc
-    CREATE TABLE regress_zeropriv_tbl (
-        a int
-    );
-    REVOKE ALL ON TABLE regress_zeropriv_tbl FROM CURRENT_USER;
-    \dp regress_zeropriv_tbl
-    CREATE TYPE regress_zeropriv_type AS (
-        a int
+AS '';
+REVOKE ALL ON PROCEDURE regress_zeropriv_proc () FROM CURRENT_USER, PUBLIC;
+\df+ regress_zeropriv_proc
+CREATE TABLE regress_zeropriv_tbl (
+    a int
 );
-    REVOKE ALL ON TYPE regress_zeropriv_type FROM CURRENT_USER, PUBLIC;
-    \dT+ regress_zeropriv_type
-    ROLLBACK;
-    -- Test display of default privileges with \pset null.
-    CREATE TABLE defprivs (
-        a int
-    );
-    \pset null '(default)'
-    \z defprivs
-    \zx defprivs
-    \pset null 
-'' DROP TABLE defprivs;
+REVOKE ALL ON TABLE regress_zeropriv_tbl FROM CURRENT_USER;
+\dp regress_zeropriv_tbl
+CREATE TYPE regress_zeropriv_type AS (
+    a int
+);
+REVOKE ALL ON TYPE regress_zeropriv_type FROM CURRENT_USER, PUBLIC;
+\dT+ regress_zeropriv_type
+ROLLBACK;
+
+-- Test display of default privileges with \pset null.
+CREATE TABLE defprivs (
+    a int
+);
+
+\pset null '(default)'
+\z defprivs
+\zx defprivs
+\pset null ''
+DROP TABLE defprivs;
+

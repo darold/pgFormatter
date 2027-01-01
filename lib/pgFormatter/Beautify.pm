@@ -1098,6 +1098,22 @@ sub highlight_code {
 	return $token;
 }
 
+=head2 _copy_data_re
+
+Return the regular expression matching the data of the COPY FROM STDIN
+statements chained with \; in the given text: one block of data ended by
+a \. line for each COPY FROM STDIN, like psql reads them.
+
+=cut
+
+sub _copy_data_re {
+	my ( $self, $header ) = @_;
+
+	my $n = () = $header =~ /\bFROM\s+(?:STDIN|STDOUT)\b/gi;
+	$n ||= 1;
+	return qr/(?:.*?^\\\.[ \t]*$){$n}/msi;
+}
+
 =head2 tokenize_sql
 
 Splits input SQL into tokens
@@ -1346,6 +1362,7 @@ sub tokenize_sql {
 	  ? qr/"(?>(?:(?>[^"\\]+)|""|\\.)*)+"/
 	  : qr/"(?>(?:(?>[^"]+)|"")*)+"/;
 
+	my $copy_start = 0;
 	my $re = qr{
         (
 		\\;		# psql escaped semicolon: statements sent as a single query
@@ -1364,7 +1381,7 @@ sub tokenize_sql {
 		|
 		(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)e[-+]\d[\d_]*	# scientific notation with exponents, also 4664.E+5
 		|
-		(?:COPY\s+(?:[^\s;(]+(?:\s*\([^)]*\))?|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))\s+FROM\s+(?:STDIN|STDOUT)\b[^;]*;.*?^\\\.[\ \t]*$)	# COPY FROM STDIN and its data, up to the \. line
+		(?:(?{ $copy_start = pos() })COPY\s+(?:[^\s;(]+(?:\s*\([^)]*\))?|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))\s+FROM\s+(?:STDIN|STDOUT)\b(?:\\;|[^;])*;(??{ $self->_copy_data_re(substr($_, $copy_start, pos() - $copy_start)) }))	# COPY FROM STDIN and its data, up to the \. line, one data block for each COPY chained with \;
 
 		|
 		[^\s\(,]{1,256}\%(?:ROWTYPE|TYPE)  # single line comments, word length bounded to keep the match linear
@@ -1411,7 +1428,7 @@ sub tokenize_sql {
 		|
 		(?:<>|<=>|>=|<=|=>|==|!=|:=|=|!|<<|>>|<|>|\|\||\||&&|&|\-|\+|\*(?!/)|/(?!\*)|\%|~|\^|\?) # operators and tests
 		|
-		\.\d[\d_]*(?:e[\+\-]?\d[\d_]*)?          # number without a leading zero, like .5
+		\.\d[\d_]*(?:e[\+\-]?\d[\d_]*)?\w*       # number without a leading zero, like .5, with trailing junk kept in the token like PostgreSQL
 		|
 		[\[\]\(\),;.]            # punctuation (parenthesis, comma)
 		|
@@ -3000,19 +3017,25 @@ sub beautify {
 			if ( $self->_next_token =~ /CODEPART/ ) {
 				$self->{'_fct_code_delimiter'} = '0';
 			}
-			# A string or a psql variable (:'var', :"var", :var): the code is
-			# complete, there is no closing delimiter to wait for
-			elsif ( $token =~ /^(?:'.*'|:AAKEYWCONST\d+AA|:'?"?\w+'?"?)$/s ) {
+			# A string, an empty string ('' is replaced by a PGFESCQ
+			# placeholder) or a psql variable (:'var', :"var", :var): the code
+			# is complete, there is no closing delimiter to wait for
+			elsif ( $token =~
+				/^(?:'.*'|PGFESCQ\d+|:AAKEYWCONST\d+AA|:'?"?\w+'?"?)$/s )
+			{
 				$self->{'_fct_code_delimiter'} = "'";
 			}
 			else {
 				$self->{'_fct_code_delimiter'} = $token;
 			}
 			$self->_add_token($token);
-			if (  !$self->{'_is_in_create_function'}
+
+			# No newline after an empty code
+			if ( $token !~ /^PGFESCQ\d+$/
+				and (  !$self->{'_is_in_create_function'}
 				or $self->_next_token ne ','
 				or !defined $self->{'_tokens'}[1]
-				or $self->{'_tokens'}[1] !~ /KEYWCONST/ )
+				or $self->{'_tokens'}[1] !~ /KEYWCONST/ ) )
 			{
 				$self->_new_line( $token, $last );
 			}
@@ -8664,8 +8687,10 @@ sub _quote_operator {
 
 	my @lines = split( /[\n]/, $$str );
 	for ( my $i = 0 ; $i <= $#lines ; $i++ ) {
+		# Do not change the text of a comment
+		next if ( $lines[$i] =~ /^\s*--/ );
 		if ( $lines[$i] =~
-s/((?:CREATE|DROP|ALTER)\s+OPERATOR\s+(?:IF\s+EXISTS)?)\s*((?:[a-z0-9_\$]+\.)?[\+\-\*\/<>=\~\!\@\#\%\^\&\|\`\?]+)\s*/$1 "$2" /i
+s/^((?:(?!--).)*?(?:CREATE|DROP|ALTER)\s+OPERATOR\s+(?:IF\s+EXISTS)?)\s*((?:[a-z0-9_\$]+\.)?[\+\-\*\/<>=\~\!\@\#\%\^\&\|\`\?]+)\s*/$1 "$2" /i
 		  )
 		{
 			push( @{ $self->{operator} }, $2 )
@@ -8691,8 +8716,10 @@ by the _quote_operator() method.
 sub _restore_operator {
 	my ( $self, $str ) = @_;
 
+	# Only the operators quoted by _quote_operator(), after the OPERATOR
+	# keyword: a quoted operator elsewhere, like in a comment, is kept
 	foreach my $op ( @{ $self->{operator} } ) {
-		$$str =~ s/"\Q$op\E"/$op/gs;
+		$$str =~ s/(\bOPERATOR\s+(?:IF\s+EXISTS\s+)?)"\Q$op\E"/$1$op/gis;
 	}
 	if ( exists $self->{COMMUTATOR} ) {
 		$$str =~ s/COMMUTATOR(\d+)/$self->{COMMUTATOR}{$1}/igs;

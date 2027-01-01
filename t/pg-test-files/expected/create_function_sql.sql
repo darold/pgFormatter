@@ -992,15 +992,15 @@ CREATE FUNCTION test1 (int)
 CREATE FUNCTION test1 (int)
     RETURNS int
     LANGUAGE SQL
-    AS ''
-;
-    -- make sure empty-body case is handled at execution time, too
-    SET check_function_bodies = OFF;
-    CREATE FUNCTION test1 (anyelement)
-        RETURNS anyarray
-        LANGUAGE SQL
-        AS
-'';
+    AS '';
+
+-- make sure empty-body case is handled at execution time, too
+SET check_function_bodies = OFF;
+
+CREATE FUNCTION test1 (anyelement)
+    RETURNS anyarray
+    LANGUAGE SQL
+    AS '';
 
 SELECT
     test1 (0);
