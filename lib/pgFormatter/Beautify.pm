@@ -8341,6 +8341,11 @@ sub wrap_lines {
 
 	return if ( !$self->{'wrap_limit'} || !$self->{'content'} );
 
+	# Hide the characters that start a comment inside the strings and the quoted
+	# identifiers, their text would be wrapped like a comment.
+	$self->{'content'} =~
+s/(--[^\n]*|\/\*.*?\*\/)|(\b[eE]'(?:[^'\\]|\\.|'')*'|'(?:[^']|'')*'|"(?:[^"]|"")*")/defined $1 ? $1 : _hide_comment_start($2)/gse;
+
 	$self->_remove_comments();
 
 	# Text::Wrap breaks the lines at whitespace: hide the whitespace inside
@@ -8389,6 +8394,7 @@ sub wrap_lines {
 
 	$self->_restore_comments( $wrap_comment || $self->{'wrap_comment'} )
 	  if ( $self->{'content'} );
+	$self->{'content'} =~ tr/\x03\x04\x05/\-\/#/;
 
 	return;
 }
@@ -8396,6 +8402,15 @@ sub wrap_lines {
 sub _hide_blank {
 	my $str = shift;
 	$str =~ tr/ \t/\x01\x02/;
+	return $str;
+}
+
+# Used by wrap_lines() to hide the start of a comment in a string
+sub _hide_comment_start {
+	my $str = shift;
+
+	$str =~ tr/\-\/#/\x03\x04\x05/;
+
 	return $str;
 }
 
