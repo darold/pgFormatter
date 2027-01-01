@@ -2426,7 +2426,7 @@ sub beautify {
 			elsif ( $word && exists $self->{'dict'}->{'pg_functions'}{$word} ) {
 				$self->{'_current_function'} = $word;
 				$self->{'_is_in_function'}++
-				  if ( $self->{'_is_in_create'} != 1 or $token =~ /^CAST$/i );
+				  if ( $self->{'_is_in_create'} != 1 or uc($token) eq 'CAST' );
 
 				# Try to detect user defined functions
 			}
@@ -2605,7 +2605,7 @@ sub beautify {
 		# reset indentation after the last ) in the WITH statement
 		####
 		if (
-			$token =~ /^WITH$/i
+			uc($token) eq 'WITH'
 			and defined $self->_next_token
 			and (
 				!defined $last
@@ -2652,7 +2652,7 @@ sub beautify {
 			}
 			$self->{'_is_in_materialized'} = 0;
 		}
-		elsif ( $token =~ /^WITH$/i
+		elsif ( uc($token) eq 'WITH'
 			&& defined $self->_next_token
 			&& uc( $self->_next_token ) eq 'ORDINALITY' )
 		{
@@ -2666,7 +2666,7 @@ sub beautify {
 			$self->{'_is_in_with'}++ if ( $self->{'_is_in_with'} == 1 );
 		}
 		elsif ($self->{'_is_in_create'}
-			&& $token =~ /^AS$/i
+			&& uc($token) eq 'AS'
 			&& defined $self->_next_token
 			&& uc( $self->_next_token ) eq 'SELECT' )
 		{
@@ -2934,13 +2934,13 @@ sub beautify {
 			and uc($last) eq 'AS'
 			and $token ne '(' );
 
-		if ( $token =~ /^CREATE$/i
+		if ( uc($token) eq 'CREATE'
 			and defined $self->_next_token
 			&& $self->_next_token !~
 /^(EVENT|UNIQUE|INDEX|EXTENSION|TYPE|PUBLICATION|OPERATOR|RULE|CONVERSION|DOMAIN)$/i
 		  )
 		{
-			if ( $self->_next_token =~ /^SCHEMA$/i ) {
+			if ( uc($self->_next_token) eq 'SCHEMA' ) {
 				$self->{'_is_in_create_schema'} = 1;
 			}
 			elsif ( $self->{'_is_in_create_schema'} ) {
@@ -2954,85 +2954,85 @@ sub beautify {
 			$self->{'_is_in_create_table'} = 1 if (defined $self->_next_token
 								&& $self->_next_token =~ /(TABLE|TEMP)/i);
 		}
-		elsif ( $token =~ /^CREATE$/i
-			and defined $self->_next_token && $self->_next_token =~ /^RULE$/i )
+		elsif ( uc($token) eq 'CREATE'
+			and defined $self->_next_token && uc($self->_next_token) eq 'RULE' )
 		{
 			$self->{'_is_in_rule'} = 1;
 		}
-		elsif ( $token =~ /^CREATE$/i
-			and defined $self->_next_token && $self->_next_token =~ /^EVENT$/i )
+		elsif ( uc($token) eq 'CREATE'
+			and defined $self->_next_token && uc($self->_next_token) eq 'EVENT' )
 		{
 			$self->{'_is_in_trigger'} = 1;
 		}
-		elsif ( $token =~ /^CREATE$/i
-			and defined $self->_next_token && $self->_next_token =~ /^TYPE$/i )
+		elsif ( uc($token) eq 'CREATE'
+			and defined $self->_next_token && uc($self->_next_token) eq 'TYPE' )
 		{
 			$self->{'_is_in_type'} = 1;
 		}
-		elsif ( $token =~ /^CREATE$/i
+		elsif ( uc($token) eq 'CREATE'
 			and defined $self->_next_token
-			&& $self->_next_token =~ /^DOMAIN$/i )
+			&& uc($self->_next_token) eq 'DOMAIN' )
 		{
 			$self->{'_is_in_domain'} = 1;
 		}
-		elsif ( $token =~ /^CREATE$/i
+		elsif ( uc($token) eq 'CREATE'
 			and defined $self->_next_token
-			&& $self->_next_token =~ /^PUBLICATION$/i )
+			&& uc($self->_next_token) eq 'PUBLICATION' )
 		{
 			$self->{'_is_in_publication'} = 1;
 		}
-		elsif ( $token =~ /^CREATE$/i
+		elsif ( uc($token) eq 'CREATE'
 			and defined $self->_next_token
-			&& $self->_next_token =~ /^CONVERSION$/i )
+			&& uc($self->_next_token) eq 'CONVERSION' )
 		{
 			$self->{'_is_in_conversion'} = 1;
 		}
 		elsif ( $token =~ /^(CREATE|DROP)$/i
 			and defined $self->_next_token
-			&& $self->_next_token =~ /^OPERATOR$/i )
+			&& uc($self->_next_token) eq 'OPERATOR' )
 		{
 			$self->{'_is_in_operator'} = 1;
-			$self->{'_is_in_drop'}     = 1 if ( $token =~ /^DROP$/i );
+			$self->{'_is_in_drop'}     = 1 if ( uc($token) eq 'DROP' );
 		}
-		elsif ( $token =~ /^ALTER$/i ) {
+		elsif ( uc($token) eq 'ALTER' ) {
 			$self->{'_is_in_alter'}++;
 		}
-		elsif ( $token =~ /^DROP$/i ) {
+		elsif ( uc($token) eq 'DROP' ) {
 			$self->{'_is_in_drop'} = 1;
 		}
-		elsif ( $token =~ /^TABLE$/i
+		elsif ( uc($token) eq 'TABLE'
 			and $self->{'_is_in_create'} == 1
 			and !$self->{'_is_in_create_function'} )
 		{
 			$self->{'_is_in_create_table'} = 1;
 		}
-		elsif ( $token =~ /^VIEW$/i and $self->{'_is_in_create'} ) {
+		elsif ( uc($token) eq 'VIEW' and $self->{'_is_in_create'} ) {
 			$self->{'_is_in_index'}       = 1;
 			$self->{'_is_in_create'}      = 0;
 			$self->{'_is_in_create_view'} = 1;
 		}
-		elsif ( $token =~ /^STATISTICS$/i and $self->{'_is_in_create'} ) {
+		elsif ( uc($token) eq 'STATISTICS' and $self->{'_is_in_create'} ) {
 			$self->{'_is_in_statistics'} = 1;
 			$self->{'_is_in_create'}     = 0;
 		}
-		elsif ( $token =~ /^CAST$/i
+		elsif ( uc($token) eq 'CAST'
 			and defined $self->_next_token
 			and $self->_next_token eq '(' )
 		{
 			$self->{'_is_in_cast'} = 1;
 		}
-		elsif ( $token =~ /^AGGREGATE$/i and $self->{'_is_in_create'} ) {
+		elsif ( uc($token) eq 'AGGREGATE' and $self->{'_is_in_create'} ) {
 			$self->{'_is_in_aggregate'} = 1;
 			$self->{'_has_order_by'}    = 1;
 		}
-		elsif ( $token =~ /^EVENT$/i
+		elsif ( uc($token) eq 'EVENT'
 			and defined $self->_next_token
-			&& $self->_next_token =~ /^TRIGGER$/i )
+			&& uc($self->_next_token) eq 'TRIGGER' )
 		{
 			$self->_over( $token, $last );
 			$self->{'_is_in_index'} = 1;
 		}
-		elsif ( $token =~ /^CREATE$/i
+		elsif ( uc($token) eq 'CREATE'
 			and defined $self->_next_token
 			&& $self->_next_token =~ /^INDEX|UNIQUE/i )
 		{
@@ -3042,7 +3042,7 @@ sub beautify {
 				$self->{'_is_in_create_schema'}++;
 			}
 		}
-		elsif ( $token =~ /^MERGE$/i
+		elsif ( uc($token) eq 'MERGE'
 			and defined $self->_next_token
 			&& $self->_next_token =~ /^INTO/i )
 		{
@@ -3058,7 +3058,7 @@ sub beautify {
 			$self->{'_is_in_using'} = 0;
 		}
 
-		if ( $token =~ /^ALTER$/i and $self->{'_is_in_alter'} > 1 ) {
+		if ( uc($token) eq 'ALTER' and $self->{'_is_in_alter'} > 1 ) {
 			$self->_new_line( $token, $last );
 			$self->_over( $token, $last ) if ( $last ne ',' );
 			$self->_add_token($token);
@@ -3094,7 +3094,7 @@ sub beautify {
 		####
 		# Mark that we are in a CALL statement to remove any new line
 		####
-		if ( $token =~ /^CALL$/i ) {
+		if ( uc($token) eq 'CALL' ) {
 			$self->{'_is_in_call'} = 1;
 		}
 
@@ -3146,14 +3146,14 @@ sub beautify {
 				and !$self->{'_is_in_operator'}
 				and !$self->{'_is_in_alter'} );
 			if (
-				$token =~ /^FUNCTION$/i
+				uc($token) eq 'FUNCTION'
 				&& (   $self->{'_is_in_create'}
 					|| $self->{'_current_sql_stmt'} eq 'COMMENT' )
 			  )
 			{
 				$self->{'_is_in_index'} = 1 if ( !$self->{'_is_in_operator'} );
 			}
-			elsif ( $token =~ /^PROCEDURE$/i && $self->{'_is_in_create'} ) {
+			elsif ( uc($token) eq 'PROCEDURE' && $self->{'_is_in_create'} ) {
 				$self->{'_is_in_index'}     = 1;
 				$self->{'_is_in_procedure'} = 1;
 			}
@@ -3169,7 +3169,7 @@ sub beautify {
 				$self->{'_is_in_returns_table'} = 1;
 			}
 		}
-		elsif ( $token =~ /^AS$/i ) {
+		elsif ( uc($token) eq 'AS' ) {
 			$self->{'_is_in_materialized'} = 0;
 			if (   !$self->{'_is_in_index'}
 				and $self->{'_is_in_from'}
@@ -3226,7 +3226,7 @@ sub beautify {
 		elsif ( $self->{'_has_order_by'}
 			and uc($token) eq 'ORDER'
 			and defined $self->_next_token
-			and $self->_next_token =~ /^BY$/i )
+			and uc($self->_next_token) eq 'BY' )
 		{
 			$self->_add_token( $token, $last );
 			$last = $self->_set_last( $token, $last );
@@ -3237,7 +3237,7 @@ sub beautify {
 			$last = $self->_set_last( $token, $last );
 			next;
 		}
-		elsif ( $token =~ /^OVER$/i ) {
+		elsif ( uc($token) eq 'OVER' ) {
 			$self->_add_token($token);
 			$self->{'_is_in_over'}   = 1;
 			$self->{'_has_order_by'} = 1;
@@ -3315,7 +3315,7 @@ sub beautify {
 			$last = $self->_set_last( $token, $last );
 			next;
 		}
-		elsif ( $token =~ /^DO$/i
+		elsif ( uc($token) eq 'DO'
 			and defined $self->_next_token
 			and $self->_next_token =~ /^(INSTEAD|ALSO|UPDATE|NOTHING)$/i )
 		{
@@ -3326,12 +3326,12 @@ sub beautify {
 			next;
 		}
 		elsif (
-			$token =~ /^DO$/i
+			uc($token) eq 'DO'
 			and defined $self->_next_token
 			and !$self->{'_fct_code_delimiter'}
 			and (
 				$self->_next_token =~ /^\$[^\s]*/
-				or (    $self->_next_token =~ /^LANGUAGE$/i
+				or (    uc($self->_next_token) eq 'LANGUAGE'
 					and defined $self->{'_tokens'}[2]
 					and $self->{'_tokens'}[2] =~ /^\$[^\s]*\$$/ )
 			)
@@ -3351,7 +3351,7 @@ sub beautify {
 		# Store function code delimiter, the language of a DO block can be
 		# given before its code: DO LANGUAGE plpgsql $$ ... $$
 		if (    $self->{'_fct_code_delimiter'} eq '1'
-			and $token !~ /^LANGUAGE$/i
+			and uc($token) ne 'LANGUAGE'
 			and ( !defined $last or uc($last) ne 'LANGUAGE' ) )
 		{
 			if ( !defined $self->_next_token ) {
@@ -3564,7 +3564,7 @@ sub beautify {
 			&& defined $last
 			&& uc($last) eq 'SELECT'
 			&& defined $self->_next_token
-			&& $self->_next_token !~ /^ON$/i )
+			&& uc($self->_next_token) ne 'ON' )
 		{
 			$self->_add_token($token);
 			$self->_new_line( $token, $last ) if ( !$self->{'wrap_after'} );
@@ -3589,7 +3589,7 @@ sub beautify {
 			$self->_add_token($token);
 			$self->{'is_in_create'} = 0 if (defined $self->{'is_in_create'} and $self->{'is_in_create'} > 1);
 		}
-		elsif ($token =~ /^PARTITION$/i
+		elsif (uc($token) eq 'PARTITION'
 			&& !$self->{'_is_in_over'}
 			&& defined $last
 			&& $last ne '(' )
@@ -3606,13 +3606,13 @@ sub beautify {
 				$self->_add_token($token);
 			}
 		}
-		elsif ( $token =~ /^POLICY$/i ) {
+		elsif ( uc($token) eq 'POLICY' ) {
 			$self->{'_is_in_policy'} = 1;
 			$self->_add_token($token);
 			$last = $self->_set_last( $token, $last );
 			next;
 		}
-		elsif ($token =~ /^TRUNCATE$/i
+		elsif (uc($token) eq 'TRUNCATE'
 			&& defined $self->_next_token
 			&& $self->_next_token !~ /^(TABLE|ONLY|,)$/i )
 		{
@@ -3650,7 +3650,7 @@ sub beautify {
 			$last = $self->_set_last( $token, $last );
 			next;
 		}
-		elsif ( $token =~ /^TRIGGER$/i
+		elsif ( uc($token) eq 'TRIGGER'
 			and defined $last
 			and $last =~ /^(CREATE|CONSTRAINT|REPLACE)$/i )
 		{
@@ -3669,7 +3669,7 @@ sub beautify {
 			next;
 		}
 		elsif (
-			$token =~ /^EXECUTE$/i
+			uc($token) eq 'EXECUTE'
 			and ( $self->{'_is_in_trigger'}
 				or ( defined $last and uc($last) eq 'AS' ) )
 		  )
@@ -3777,7 +3777,7 @@ sub beautify {
 					  if ( defined $self->_next_token() and
 						(
 							  !$self->{'_is_in_function'}
-							or $self->_next_token =~ /^CASE$/i
+							or uc($self->_next_token) eq 'CASE'
 						)
 						and $self->_next_token ne ')'
 						and $self->_next_token !~ /^(PARTITION|ORDER)$/i
@@ -3890,7 +3890,7 @@ sub beautify {
 				|| $self->{'_is_in_partition'}
 				|| $self->{'_is_in_policy'}
 				|| ( defined $self->_next_token
-					and $self->_next_token =~ /^OVER$/i )
+					and uc($self->_next_token) eq 'OVER' )
 			  )
 			{
 				$self->_add_token('');
@@ -3914,14 +3914,14 @@ sub beautify {
 						not defined $self->_next_token
 						or $self->_next_token =~
 						/^(TABLESPACE|PARTITION|AS|;)$/i
-						or ( $self->_next_token =~ /^ON$/i
+						or ( uc($self->_next_token) eq 'ON'
 							and !$self->{'_parenthesis_level'} )
 					)
 				  );
 				$add_nl = 1
 				  if (
 						$self->{'_is_in_type'} == 1
-					and $self->_next_token !~ /^AS$/i
+					and uc($self->_next_token) ne 'AS'
 					and ( not defined $self->_next_token
 						or $self->_next_token eq ';' )
 				  );
@@ -3945,7 +3945,7 @@ sub beautify {
 					and !$self->{'no_break'}
 					and !$self->{'_is_in_generated'}
 					and $self->{'_is_in_create'} <= 2
-					and $self->_next_token !~ /^LOOP$/i )
+					and uc($self->_next_token) ne 'LOOP' )
 				{
 					$self->_back( $token, $last );
 				}
@@ -4263,7 +4263,7 @@ sub beautify {
 			$last = $self->_set_last( $token, $last );
 		}
 
-		elsif ( $token =~ /^FOR$/i ) {
+		elsif ( uc($token) eq 'FOR' ) {
 			if ( $self->{'_is_in_policy'} ) {
 				$self->_over( $token, $last );
 				$self->_new_line( $token, $last );
@@ -4283,7 +4283,7 @@ sub beautify {
 				$self->_new_line( $token, $last );
 				$self->{'_has_limit'} = 0;
 			}
-			elsif ( $next =~ /^EACH$/i
+			elsif ( uc($next) eq 'EACH'
 				and $self->{'_is_in_trigger'} )
 			{
 				$self->_new_line( $token, $last );
@@ -4314,7 +4314,7 @@ sub beautify {
 			$self->{'_is_in_returning'} = 1 if ( uc($token) eq 'RETURNING' );
 
 			# special cases for create partition statement
-			if (    $token =~ /^VALUES$/i && defined $last
+			if (    uc($token) eq 'VALUES' && defined $last
 				and $last =~ /^(FOR|IN)$/i )
 			{
 				$self->_add_token($token);
@@ -4326,7 +4326,7 @@ sub beautify {
 			# on the line of the INSERT. What follows, like a RETURNING
 			# clause, starts a new line and the level is increased like
 			# after the VALUES of a list of values, RETURNING goes back.
-			elsif ( $token =~ /^VALUES$/i && defined $last
+			elsif ( uc($token) eq 'VALUES' && defined $last
 				and uc($last) eq 'DEFAULT' )
 			{
 				$self->_add_token($token);
@@ -4339,7 +4339,7 @@ sub beautify {
 				$last = $self->_set_last( $token, $last );
 				next;
 			}
-			elsif ( $token =~ /^FROM$/i && defined $last
+			elsif ( uc($token) eq 'FROM' && defined $last
 				and uc($last) eq 'VALUES' )
 			{
 				$self->_add_token($token);
@@ -4348,7 +4348,7 @@ sub beautify {
 			}
 
 			# Case of DISTINCT FROM clause
-			if ( $token =~ /^FROM$/i ) {
+			if ( uc($token) eq 'FROM' ) {
 				if (   uc($last) eq 'DISTINCT'
 					|| $self->{'_is_in_fetch'}
 					|| $self->{'_is_in_alter'}
@@ -4379,7 +4379,7 @@ sub beautify {
 				}
 			}
 
-			if ( $token =~ /^WHERE$/i && !$self->{'_is_in_filter'} ) {
+			if ( uc($token) eq 'WHERE' && !$self->{'_is_in_filter'} ) {
 				$self->_back( $token, $last )
 				  if ( $self->{'_has_over_in_join'} );
 				$self->{'_is_in_where'}++;
@@ -4391,13 +4391,13 @@ sub beautify {
 				$self->{'_is_in_where'}-- if ( $self->{'_is_in_where'} );
 			}
 
-			if ( $token =~ /^SET$/i and $self->{'_is_in_create'} ) {
+			if ( uc($token) eq 'SET' and $self->{'_is_in_create'} ) {
 
 				# Add newline before SET statement in function header
 				$self->_new_line( $token, $last )
 				  if ( not defined $last or $last !~ /^(DELETE|UPDATE)$/i );
 			}
-			elsif ( $token =~ /^WHERE$/i
+			elsif ( uc($token) eq 'WHERE'
 				and $self->{'_current_sql_stmt'} eq 'DELETE' )
 			{
 				$self->_new_line( $token, $last );
@@ -4408,7 +4408,7 @@ sub beautify {
 				$last                  = $self->_set_last( $token, $last );
 				next;
 			}
-			elsif ( $token =~ /^SET$/i
+			elsif ( uc($token) eq 'SET'
 				and defined $last
 				and uc($last) eq 'UPDATE'
 				and !$self->_is_keyword( $self->_next_token() ) )
@@ -4422,14 +4422,14 @@ sub beautify {
 				next;
 			}
 			elsif (
-				$token !~ /^FROM$/i
+				uc($token) ne 'FROM'
 				or (    !$self->{'_is_in_function'}
 					and !$self->{'_is_in_statistics'}
 					and $self->{'_current_sql_stmt'} !~ /(DELETE|REVOKE)/ )
 			  )
 			{
 				if ( !$self->{'_is_in_filter'}
-					and ( $token !~ /^SET$/i or !$self->{'_is_in_index'} ) )
+					and ( uc($token) ne 'SET' or !$self->{'_is_in_index'} ) )
 				{
 					$self->_back( $token, $last )
 					  if (
@@ -4438,7 +4438,7 @@ sub beautify {
 							or $self->{'_current_sql_stmt'} ne 'INSERT'
 							and $last ne "'"
 						)
-						and (  uc($token) !~ /^WHERE$/i
+						and (  uc($token) ne 'WHERE'
 							or $self->{'_is_in_with'} < 2
 							or $self->{'_level'} > 1 )
 					  );
@@ -4462,7 +4462,7 @@ sub beautify {
 					  if ( !$self->{'_is_in_rule'}
 						and !$self->{'_is_in_merge'}
 						and
-						( $last !~ /^DEFAULT$/i
+						( uc($last) ne 'DEFAULT'
 							or !defined $self->_next_token
 							or $self->_next_token() ne ';' )
 					  );
@@ -4494,7 +4494,7 @@ sub beautify {
 			}
 
 			if (
-					$token =~ /^VALUES$/i
+					uc($token) eq 'VALUES'
 				and !$self->{'_is_in_rule'}
 				and !$self->{'comma_break'}
 				and !$self->{'_is_in_merge'}
@@ -4511,7 +4511,7 @@ sub beautify {
 				}
 			}
 
-			if ( !$self->{'_is_in_merge'} and $token =~ /^VALUES$/i and $last eq '(' ) {
+			if ( !$self->{'_is_in_merge'} and uc($token) eq 'VALUES' and $last eq '(' ) {
 				$self->{'_is_in_value'} = 1;
 			}
 
@@ -4524,10 +4524,10 @@ sub beautify {
 				$self->_add_token($token);
 			}
 
-			if ( $token =~ /^VALUES$/i and $last eq '(' ) {
+			if ( uc($token) eq 'VALUES' and $last eq '(' ) {
 				$self->_over( $token, $last );
 			}
-			elsif ($token =~ /^SET$/i
+			elsif (uc($token) eq 'SET'
 				&& $self->{'_current_sql_stmt'} eq 'UPDATE' )
 			{
 				$self->_new_line( $token, $last )
@@ -4538,7 +4538,7 @@ sub beautify {
 			elsif (
 					!$self->{'_is_in_over'}
 				and !$self->{'_is_in_filter'}
-				and (  $token !~ /^SET$/i
+				and (  uc($token) ne 'SET'
 					or $self->{'_current_sql_stmt'} eq 'UPDATE' )
 			  )
 			{
@@ -4590,7 +4590,7 @@ sub beautify {
 				$last = $self->_set_last( $token, $last );
 				next;
 			}
-			if ( $token =~ /^UPDATE$/i and $last =~ /^(FOR|KEY|DO)$/i ) {
+			if ( uc($token) eq 'UPDATE' and $last =~ /^(FOR|KEY|DO)$/i ) {
 				$self->_add_token($token);
 				if ( uc($last) eq 'DO' && defined $self->_next_token
 					&& uc( $self->_next_token ) eq 'SET' )
@@ -4602,7 +4602,7 @@ sub beautify {
 				  !$self->{'_is_in_policy'}
 				&& $token !~ /^(DELETE|UPDATE)$/i
 				&& ( !defined $self->_next_token
-					|| $self->_next_token !~ /^DISTINCT$/i )
+					|| uc($self->_next_token) ne 'DISTINCT' )
 			  )
 			{
 				$self->_new_line( $token, $last )
@@ -4719,20 +4719,20 @@ sub beautify {
 			}
 
 			# Store current indent position to print END at the right level
-			if ( uc($last) ne 'RAISE' and $token =~ /^EXCEPTION$/i ) {
+			if ( uc($last) ne 'RAISE' and uc($token) eq 'EXCEPTION' ) {
 				$self->{'_is_in_exception'} = 1;
 				if ( $#{ $self->{'_begin_level'} } >= 0 ) {
 					$self->_set_level( $self->{'_begin_level'}[-1],
 						$token, $last );
 				}
 			}
-			elsif ( uc($last) eq 'RAISE' and $token =~ /^EXCEPTION$/i ) {
+			elsif ( uc($last) eq 'RAISE' and uc($token) eq 'EXCEPTION' ) {
 				$self->_push_level( $self->{'_level'}, $token, $last );
 				$self->_over( $token, $last );
 			}
 			$self->{'_is_in_where'}-- if ( $self->{'_is_in_where'} );
 			$self->_add_token($token);
-			if ( $token =~ /^EXCEPTION$/i && $self->{'_level'} == 0 ) {
+			if ( uc($token) eq 'EXCEPTION' && $self->{'_level'} == 0 ) {
 				$self->_over( $token, $last );
 			}
 		}
@@ -4817,7 +4817,7 @@ sub beautify {
 			# parenthesis doesn't restore the level before a LOOP so go
 			# back to the level of the WHILE/FOR statement.
 			my $level_restored = 0;
-			if (    $token =~ /^LOOP$/i
+			if (    uc($token) eq 'LOOP'
 				and $last eq ')'
 				and $self->{'_is_in_block'} > -1
 				and $#{ $self->{'_is_in_case'} } < 0
@@ -4850,19 +4850,19 @@ sub beautify {
 				{
 					# FOR ... IN EXECUTE ... USING ... LOOP
 					$self->_drop_using_level( $token, $last )
-					  if ( $token =~ /^LOOP$/i );
+					  if ( uc($token) eq 'LOOP' );
 					$self->_new_line( $token, $last )
-					  if ( $token =~ /^LOOP$/i );
+					  if ( uc($token) eq 'LOOP' );
 					$self->_over( $token, $last );
 					$self->_push_level( $self->{'_level'}, $token, $last );
-					if ( $token =~ /^IF$/i ) {
+					if ( uc($token) eq 'IF' ) {
 						$self->{'_is_in_if'} = 1;
 					}
 				}
 			}
 		}
 
-		elsif ( $token =~ /^THEN$/i ) {
+		elsif ( uc($token) eq 'THEN' ) {
 			$self->_add_token($token);
 			$self->_new_line( $token, $last )
 			  if ( !$self->{'compact_clause_body'}
@@ -4900,7 +4900,7 @@ sub beautify {
 			}
 			$self->_new_line( $token, $last );
 			$self->_add_token($token);
-			$self->_new_line( $token, $last ) if ( $token !~ /^ELSIF$/i );
+			$self->_new_line( $token, $last ) if ( uc($token) ne 'ELSIF' );
 			$self->_over( $token, $last );
 		}
 
@@ -5024,7 +5024,7 @@ sub beautify {
 			$self->_new_line( $token, $last )
 			  if (  defined $self->_next_token
 				and $self->_next_token ne '('
-				and $self->_next_token !~ /^ALL$/i );
+				and uc($self->_next_token) ne 'ALL' );
 			$self->{'_is_in_where'}-- if ( $self->{'_is_in_where'} );
 			$self->{'_is_in_from'} = 0;
 		}
@@ -5175,7 +5175,7 @@ sub beautify {
 
 		elsif ($self->{'_is_in_merge'} && $token =~ /^(WHEN|USING)$/i)
 		{
-			$self->_over( $token, $last ) if ($token =~ /^USING$/i);
+			$self->_over( $token, $last ) if (uc($token) eq 'USING');
 			$self->_new_line( $token, $last );
 			$self->_add_token($token);
 			next;
@@ -5183,7 +5183,7 @@ sub beautify {
 
 		elsif (
 			(
-					$token =~ /^USING$/i
+					uc($token) eq 'USING'
 				and !$self->{'_is_in_merge'}
 				and !$self->{'_is_in_order_by'}
 				and !$self->{'_is_in_exception'}
@@ -5206,13 +5206,13 @@ sub beautify {
 						&& !$self->{'_is_in_policy'}
 						&& !$self->{'_is_in_using'} )
 				  );
-				if ( $self->{'_is_in_policy'} and $token =~ /^USING$/i )
+				if ( $self->{'_is_in_policy'} and uc($token) eq 'USING' )
 				{
 					$self->{'_policy_as_using'} = 1;
 					$self->_over( $token, $last ) if ($self->{'_level'} == 0);
 
 				}
-				if ( $token =~ /^USING$/i ) {
+				if ( uc($token) eq 'USING' ) {
 					$self->_push_level( $self->{'_level'}, $token, $last );
 					# Remember the stack entry so that it can be removed at
 					# the end of the statement (EXECUTE ... USING, RAISE ...
@@ -5271,10 +5271,10 @@ sub beautify {
 				&& !$self->{'_is_in_index'} );
 		}
 
-		elsif ( $token =~ /^EXCLUDE$/i ) {
+		elsif ( uc($token) eq 'EXCLUDE' ) {
 			if (   $last !~ /^(FOLLOWING|ADD)$/i
 				or !defined $self->_next_token
-				or $self->_next_token !~ /^USING$/i )
+				or uc($self->_next_token) ne 'USING' )
 			{
 				$self->_new_line( $token, $last )
 				  if ( $last !~ /^(FOLLOWING|ADD)$/i );
@@ -5315,14 +5315,14 @@ sub beautify {
 			$self->{'_is_in_alter'}++ if ( $self->{'_is_in_alter'} == 1 );
 		}
 
-		elsif ($token =~ /^INCREMENT$/i
+		elsif (uc($token) eq 'INCREMENT'
 			&& $self->{'_current_sql_stmt'} eq 'SEQUENCE' )
 		{
 			$self->_new_line( $token, $last );
 			$self->_add_token($token);
 		}
 
-		elsif ( $token =~ /^NO$/i
+		elsif ( uc($token) eq 'NO'
 			and defined $self->_next_token
 			and $self->_next_token =~ /^(MINVALUE|MAXVALUE)$/i )
 		{
@@ -5335,14 +5335,14 @@ sub beautify {
 			$self->_add_token($token);
 		}
 
-		elsif ( $token =~ /^CACHE$/i ) {
+		elsif ( uc($token) eq 'CACHE' ) {
 			$self->_new_line( $token, $last );
 			$self->_add_token($token);
 		}
 		else {
 			next if ( $self->{'keep_newline'} and $token =~ /^\s+$/ );
 
-			if ($self->{'_is_in_returning'} and $token =~ /^INSERT$/i) {
+			if ($self->{'_is_in_returning'} and uc($token) eq 'INSERT') {
 				$self->{'_is_in_returning'} = 0;
 			}
 
@@ -5475,7 +5475,7 @@ sub beautify {
 					next;
 				}
 				$self->{'_is_in_policy'}++
-				  if ( $token =~ /^SELECT$/i and $self->{'_is_in_policy'} );
+				  if ( uc($token) eq 'SELECT' and $self->{'_is_in_policy'} );
 				if (    $self->{'comma_break'}
 					and $self->{'_current_sql_stmt'} eq 'INSERT'
 					&& $last eq '(' )
@@ -5503,7 +5503,7 @@ sub beautify {
 					$self->_over( $token, $last ) if ($self->{'_level_stack'}[-1]+1 != $self->{'_level'});
 				}
 
-				if ($self->{'_current_sql_stmt'} =~ /(SELECT|UPDATE)/ and $token =~ /^INTO$/i)
+				if ($self->{'_current_sql_stmt'} =~ /(SELECT|UPDATE)/ and uc($token) eq 'INTO')
 				{
 					$self->_back( $token, $last );
 					$self->_new_line( $token, $last );
@@ -5514,7 +5514,7 @@ sub beautify {
 					next;
 				}
 
-				if ($self->{'_is_in_returning'} and $token =~ /^INTO$/i)
+				if ($self->{'_is_in_returning'} and uc($token) eq 'INTO')
 				{
 					$self->{'_is_in_returning'} = 0;
 					$self->_back( $token, $last );
@@ -5530,7 +5530,7 @@ sub beautify {
 				$self->_add_token( $token, $last );
 
 				if ( uc($token) eq 'RETURN' and defined $self->_next_token
-					and $self->_next_token =~ /^QUERY$/i )
+					and uc($self->_next_token) eq 'QUERY' )
 				{
 					$self->_push_level( $self->{'_level'}, $token, $last );
 					$self->{ '_is_in_return_query' } = 1;
@@ -6293,7 +6293,7 @@ sub _celko_track {
 	return if ( $ctx and $ctx->{'depth'} == $self->{'_celko_depth'} );
 
 	# VALUES only starts a statement in a subquery or as a statement
-	return if ( $token =~ /^VALUES$/i and $ctx and !( defined $last_token and $last_token eq '(' ) );
+	return if ( uc($token) eq 'VALUES' and $ctx and !( defined $last_token and $last_token eq '(' ) );
 
 	my $line = $self->_celko_line();
 	# The keyword starting a line has been right aligned on the river by
@@ -6607,14 +6607,14 @@ sub _is_keyword {
 		  if (  $token =~ /^(TYPE|SCHEMA)$/i
 			and $last_token =~ /^(COLUMN|\(|,|\||\))/i );
 		return 0
-		  if (  $token =~ /^TYPE$/i
+		  if (  uc($token) eq 'TYPE'
 			and $last_token !~ /^(CREATE|DROP|ALTER|FOR)$/i
 			and !$self->{'_is_in_alter'}
 			and !exists $self->_word_set('types')->{'uc'}{ uc($next_token) } );
 	}
 
 	# False negative
-	return 1 if ($token =~ /^QUERY$/i and defined $last_token and uc($last_token) eq 'RETURN');
+	return 1 if (uc($token) eq 'QUERY' and defined $last_token and uc($last_token) eq 'RETURN');
 
 	if (    $DEBUG
 		and defined $token
