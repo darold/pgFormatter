@@ -12,12 +12,12 @@ pgFormatter::CGI - Implementation of CGI-BIN script to format SQL queries.
 
 =head1 VERSION
 
-Version 5.11
+Version 6.0
 
 =cut
 
 # Version of pgFormatter
-our $VERSION = '5.11';
+our $VERSION = '6.0';
 
 use pgFormatter::Beautify;
 use File::Basename;
@@ -855,7 +855,7 @@ Please report any bugs or feature requests to: https://github.com/darold/pgForma
 
 =head1 COPYRIGHT
 
-Copyright 2012-2026 Gilles Darold. All rights reserved.
+Copyright 2012-2027 Gilles Darold. All rights reserved.
 
 =head1 LICENSE
 

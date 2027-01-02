@@ -1,3 +1,216 @@
+January 2 2027 - v6.0
+
+This is a major release that adds several new formatting options and an
+interactive mode, fixes a long list of issues reported by users and makes
+pgFormatter faster and safer.
+
+The main goal of this release is that pgFormatter must never change the
+meaning of the SQL code. The output of the regression tests of PostgreSQL
+has been checked with the PostgreSQL 18 parser: all the 241 files give the
+same parse trees after formatting, and the same tokens as the original with
+option --redundant-parenthesis. A lot of fixes have been done to strings,
+dollar-quoted strings, quoted identifiers, numbers, operators, comments, COPY
+data and psql meta-commands that could be changed by the formatting.
+
+On these PostgreSQL regression tests, pgFormatter is now about 8 times
+faster than v5.11 (57 seconds instead of 472).
+
+New options:
+
+  - -I | --ident-case N: change the case of the identifiers (schema, table,
+    column and alias names): 0=>unchanged (default), 1=>lowercase,
+    2=>uppercase, 3=>capitalize. Quoted identifiers are never changed.
+  - --compact-clause-body: keep the first element of a FROM, WHERE, SET,
+    RETURNING, HAVING or VALUES clause on the same line as the keyword.
+  - --isolate-semicolon: place the statement terminating semicolon on its own
+    line unless the whole statement fits on a single line.
+  - --matching-paren-newline: if the content starts on a new line after an
+    opening parenthesis, close it on a new line at the same indentation.
+  - --split-in-param: write each value of the list of an IN clause on its own
+    line.
+  - --celko: use the Joe Celko style for DML statements, the clause keywords
+    are right aligned on a river.
+  - --backslash-escape: the backslash is an escape character in all strings,
+    like with standard_conforming_strings off or MySQL.
+
+Options --ident-case, --isolate-semicolon, --split-in-param and --celko are
+also available in the CGI interface and the JSON API.
+
+Other new features:
+
+  - Interactive mode: when the first non empty line of the input is
+    STARTSTREAM, pg_format formats each block of input and writes the
+    result immediately, to be used by editors as a long running process.
+  - One key/value pair per line formatting of json_build_object() and
+    jsonb_build_object() calls.
+  - Format ARRAY ( subquery ) like a function call.
+
+Backward compatibility:
+
+  - The backslash now follows standard_conforming_strings on, the default
+    since PostgreSQL 9.1: it is only an escape character in E'' strings.
+    Use --backslash-escape to get the old behavior.
+  - The JOIN clauses are aligned to the FROM with one indentation and the ON
+    clause of a join written with several keywords is indented.
+  - The parenthesis closing a CTE is always written on its own line at the
+    level of the WITH clause.
+  - The internals of pgFormatter::Beautify have been reorganized: the state
+    of the formatter is declared in a single table and the largest parts of
+    the main loop of beautify() have been moved into their own methods. The
+    public API is unchanged.
+
+Here is the complete list of changes and acknowledgments:
+
+  - Add option -I | --ident-case to change the case of the identifiers.
+    Thanks to Ben Chuanlong Du for the feature request.
+  - Add option --compact-clause-body to keep the first element of a clause on
+    the keyword line. Thanks to edjubert for the patch.
+  - Add option --isolate-semicolon to place the statement semicolon on its own
+    line. Thanks to edjubert for the patch.
+  - Add option --matching-paren-newline. Thanks to Arno Dirlam for the patch.
+  - Add option --split-in-param to write each value of the list of an IN
+    clause on its own line. Thanks to Isaac Sanders for the feature request.
+  - Add option --celko to use the Joe Celko style for DML statements. Thanks to
+    Pavel Stehule for the feature request.
+  - Add option --backslash-escape and follow standard_conforming_strings by
+    default for backslashes.
+  - Add options uc_identifier, isolate_semicolon, split_in_param and celko to
+    the JSON API and the CGI interface.
+  - Add an interactive mode started by a STARTSTREAM line. Thanks to Bogdan
+    Gusiev for the feature request.
+  - Add one key/value pair per line formatting of json_build_object() and
+    jsonb_build_object() calls. Thanks to roman-kazantsev for the feature
+    request.
+  - Keep the empty lines around comments with option -k | --keep-newline.
+    Thanks to Norlandz for the feature request.
+  - Format ARRAY ( subquery ) like a function call. Thanks to Marc Cousin for
+    the report.
+  - Align JOIN clause to the FROM with one indentation and indent the ON
+    clause of multi-keyword joins. Thanks to edjubert for the patch.
+  - Fix indentation of the parenthesis closing a CTE, also inside a PL/pgSQL
+    function body or a DO block. Thanks to Kevin Brannen, Benji York and
+    GabenGar for the report.
+  - Preserve enclosing indentation across CTEs. Thanks to Arno Dirlam for the
+    patch.
+  - Fix procedural IF EXISTS indentation. Thanks to Arno Dirlam for the patch.
+  - Preserve block indentation after CREATE statements. Thanks to Arno Dirlam
+    for the patch.
+  - Fix WITH clause indentation after INSERT INTO. Thanks to edjubert for the
+    patch.
+  - Fix non-converging indentation of adjacent string constants. Thanks to
+    edjubert for the patch.
+  - Fix formatting of CTE separated by several comment lines. Thanks to mjfs
+    for the report.
+  - Fix formatting of a WITH clause in a parenthesis and of the query of
+    CREATE TABLE/VIEW ... AS ( query ). Thanks to candux for the report.
+  - Fix formatting of WITH after AS that was not considered as a keyword.
+  - Fix CTE issue with INSERT and the crash on a MERGE in a CTE followed by
+    an INSERT. Thanks to mao for the patch.
+  - Fix the indentation lost after a function call in a CTE that is not the
+    first one. Thanks to eugenius1 for the report.
+  - Fix indentation of a subquery in the arguments of a function and of its
+    clauses. Thanks to Hew Wolff for the report.
+  - Fix indentation after a subquery in a SELECT list and after a subquery
+    used in a condition of a subquery.
+  - Fix indentation shift after a USING clause inside a PL/pgSQL loop. Thanks
+    to daspositioned for the report.
+  - Fix indentation of LOOP following a closing parenthesis in WHILE/FOR and
+    add WHILE to the keyword list.
+  - Fix indentation of BEGIN ... END blocks written outside a code body, of
+    BEGIN ATOMIC bodies and of quoted function bodies.
+  - Fix the reset of the procedure state at the end of a statement that
+    removed the empty line after COMMIT and ROLLBACK.
+  - Fix the statement following INSERT ... DEFAULT VALUES kept on the same
+    line. Thanks to Paul Huffman for the report.
+  - Fix double-quoted alias inside a string literal emitted as a placeholder
+    and the detection of quoted built-in function names before a SELECT.
+    Thanks to Paul Huffman for the report.
+  - Fix a delimited identifier containing "" or ' that desynchronized quoting
+    for the statements after it. Thanks to Paul Huffman for the report.
+  - Fix multi-line dollar-quoted strings reformatted, changing the data.
+    Thanks to Jay Hemnani for the report.
+  - Preserve dollar-quoted strings with a non-ASCII tag, identifiers
+    containing dollar signs and code bodies whose closing delimiter is glued
+    to the code or in a comment. Thanks to Boulea7 for the patch.
+  - Fix dollar quoted strings with a tag formatted as code.
+  - Fix string constants ending in escaped quotes split into several
+    constants, and strings split or changed by the quotes around them. Thanks
+    to a-kash-singh for the patch.
+  - Fix strings, COPY data and quoted identifiers changed by --ident-case.
+    Thanks to a-kash-singh for the patch.
+  - Fix parentheses removed inside multi-line strings and the text of a
+    COMMENT lost inside a string or dynamic code. Thanks to Claniel for the
+    patch.
+  - Fix multi-line strings changed by --wrap-limit. Thanks to Doka K for the
+    patch.
+  - Fix --wrap-limit changing the SQL code.
+  - Fix --nocomment removing multi-line strings that contain --. Thanks to Jay
+    Hemnani for the patch.
+  - Fix strings not protected when the query has two C style comments and
+    fix nested C style comments.
+  - Keep U& Unicode escape strings and identifiers together. Thanks to mao for
+    the patch.
+  - Fix negative numbers without a leading zero. Thanks to mao for the patch.
+  - Fix numbers with a signed exponent after a trailing decimal point. Thanks
+    to Chinmay Jha for the patch.
+  - Fix numbers with underscores split after a leading point or before a
+    signed exponent. Thanks to a-kash-singh for the patch.
+  - Keep the trailing junk of a numeric literal without leading zero, like
+    .0a, in the same token like PostgreSQL.
+  - Fix tokenizing of pg_trgm, pgvector and PostGIS operators. Thanks to mao
+    for the patch.
+  - Fix tokenizing of geometric operators starting with ?. Thanks to youdie006
+    for the patch.
+  - Fix the jsonb @> operator split when it follows a word. Thanks to
+    kolinabir for the patch.
+  - Fix user defined and unknown operators split into several operators.
+  - Quote operator names when restoring them after CREATE/DROP OPERATOR and
+    do not change operators written in comments. Thanks to youdie006 for the
+    patch.
+  - Keep LANGUAGE C library and symbol names unchanged in CREATE FUNCTION.
+    Thanks to youdie006 for the patch.
+  - Fix data type case after keyword column names and trigger return type
+    casing. Thanks to CRISvsGAME for the patch.
+  - Fix FOR EACH ROW of CREATE TRIGGER depending on the case of the input.
+  - Fix vertical alignment after empty string literals. Thanks to dajiaohuang
+    for the patch.
+  - Keep the parentheses of a scalar sub-SELECT used as a later VALUES row.
+    Thanks to mao for the patch.
+  - Fix removal of parentheses changing GROUP BY grouping sets.
+  - Fix an empty function body, AS '', taken for a code that was never closed.
+  - Fix the data of COPY FROM STDIN formatted as SQL code, also with several
+    COPY FROM STDIN chained with \;.
+  - Fix psql escaped semicolons changed into semicolons, psql meta-commands
+    missing from the list of known commands and psql meta-commands with
+    letters after the + modifier.
+  - Fix single line comments and psql meta-commands with --spaces 0.
+  - Fix function code given by a psql variable and internal function names.
+  - Fix statements removed from the output after a CREATE/DROP LANGUAGE.
+  - Fix formatting of FETCH and MOVE statements.
+  - Fix formatting of several queries with the same Beautify object.
+  - Fix crashes, hangs and multiple uncaught exceptions when formatting
+    incomplete statements. Thanks to medric-z for the patch.
+  - Fix pg_format aborting on an input that is not valid UTF-8.
+  - Fix revert position when a comment is before a comma.
+  - Fix color of the ) token in CGI output and highlighting of consecutive
+    operators.
+  - Speed up formatting of large inputs and fix the exploding time of the
+    redundant parentheses loop on deep indentation. Thanks to mao for the
+    patch.
+  - Improve performances when input has /* ... */ comments and many string
+    literals. Thanks to CruncherDan for the patch.
+  - Fix performance issue on a string literal that contains multiple ::
+    casts. Thanks to Paul Huffman for the patch.
+  - Speed up token checks.
+  - Bound the word length before %ROWTYPE/%TYPE in the tokenizer regex.
+  - Declare the variables of the formatter state in a single table grouped by
+    category, with a test that checks that every state variable is declared.
+  - Move the largest branches of the main loop of beautify() into their own
+    methods.
+  - Fix SQL example paths in documentation and CLI help. Thanks to dajiaohuang
+    for the patch.
+  - Update the regression tests of PostgreSQL used as test files.
+
 
 September 4 2026 - v5.11
 

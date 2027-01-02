@@ -29,7 +29,7 @@ pgFormatter::Beautify - Library for pretty-printing SQL queries
 
 =head1 VERSION
 
-Version 5.11
+Version 6.0
 
 =cut
 
@@ -181,7 +181,7 @@ our @STATE_VARS = (
 	[ '_jl_prev',                    undef,  'call',      'json' ],
 );
 
-our $VERSION = '5.11';
+our $VERSION = '6.0';
 
 # Inclusion of code from Perl package SQL::Beautify
 # Copyright (C) 2009 by Jonas Kramer
@@ -9003,7 +9003,7 @@ Please report any bugs or feature requests to: https://github.com/darold/pgForma
 
 =head1 COPYRIGHT
 
-Copyright 2012-2026 Gilles Darold. All rights reserved.
+Copyright 2012-2027 Gilles Darold. All rights reserved.
 
 =head1 LICENSE
 
